@@ -4,6 +4,15 @@
 
 **試験版です。無保証で、使うのは自己責任です。** キングジム、および ichinomoto 氏が ekesete.net（https://www.ekesete.net/log/?p=9565）で公開されている DM250 用 Debian 13 イメージ（以下「イメージ」）とは関係のない、非公式の物です。入れる前に SD カードの写しを取ってください（README の「免責」）。
 
+## [2026.12.01] - 2026-12-01
+
+上げ方: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。次の起動で新しい版を 1 回だけ試し、正常なら確定します。
+
+### 変更
+
+- Linux 6.18 LTS の 6.18.65 → 6.18.66 に追従（`pomera-kernel-6.18.66-wk20261201`）。画面のバッファの DMA の確保（X などの DRM のバッファ）、TCP・IPv4・IPv6・netfilter、Bluetooth（hci_core・hci_sync・L2CAP）、Wi-Fi（mac80211・cfg80211）、USB オーディオの修正を含む（例: CVE-2026-139461。ほかに CVE-2026-139617 は FUSE を、CVE-2026-139234 は exFAT の媒体を使う時だけ関係します）。
+- DM250 用のパッチ（0001〜0037）、U-Boot（`dm250.8`）、`pomera-kernel-tools`（0.9）は前の版と同じ。
+
 ## [2026.11.24.1] - 2026-11-24
 
 上げ方: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。次の起動で新しい版を 1 回だけ試し、正常なら確定します。
