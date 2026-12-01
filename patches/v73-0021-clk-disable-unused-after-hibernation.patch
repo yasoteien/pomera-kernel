@@ -13,7 +13,7 @@ fails; then the unused clocks are already off and nothing changes.
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
 diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
-index fef87167a60b..a689e818eeb9 100644
+index d045e8d3222b..509c64b45a7c 100644
 --- a/drivers/clk/clk.c
 +++ b/drivers/clk/clk.c
 @@ -24,6 +24,7 @@
@@ -24,7 +24,7 @@ index fef87167a60b..a689e818eeb9 100644
  
  #include "clk.h"
  
-@@ -1511,7 +1512,7 @@ static void clk_core_disable_unprepare(struct clk_core *core)
+@@ -1512,7 +1513,7 @@ static void clk_core_disable_unprepare(struct clk_core *core)
  	clk_core_unprepare_lock(core);
  }
  
@@ -33,7 +33,7 @@ index fef87167a60b..a689e818eeb9 100644
  {
  	struct clk_core *child;
  
-@@ -1536,7 +1537,7 @@ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
+@@ -1537,7 +1538,7 @@ static void __init clk_unprepare_unused_subtree(struct clk_core *core)
  	}
  }
  
@@ -42,7 +42,7 @@ index fef87167a60b..a689e818eeb9 100644
  {
  	struct clk_core *child;
  	unsigned long flags;
-@@ -1577,7 +1578,7 @@ static void __init clk_disable_unused_subtree(struct clk_core *core)
+@@ -1578,7 +1579,7 @@ static void __init clk_disable_unused_subtree(struct clk_core *core)
  		clk_core_disable_unprepare(core->parent);
  }
  
@@ -51,7 +51,7 @@ index fef87167a60b..a689e818eeb9 100644
  static int __init clk_ignore_unused_setup(char *__unused)
  {
  	clk_ignore_unused = true;
-@@ -1585,18 +1586,11 @@ static int __init clk_ignore_unused_setup(char *__unused)
+@@ -1586,18 +1587,11 @@ static int __init clk_ignore_unused_setup(char *__unused)
  }
  __setup("clk_ignore_unused", clk_ignore_unused_setup);
  
@@ -71,7 +71,7 @@ index fef87167a60b..a689e818eeb9 100644
  	ret = clk_pm_runtime_get_all();
  	if (ret)
  		return ret;
-@@ -1624,6 +1618,49 @@ static int __init clk_disable_unused(void)
+@@ -1625,6 +1619,49 @@ static int __init clk_disable_unused(void)
  
  	return 0;
  }

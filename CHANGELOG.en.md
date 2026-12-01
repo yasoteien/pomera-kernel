@@ -4,6 +4,22 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [7.3.7-v73e] - 2026-12-01
+
+A preservation build on the `linux-7.3` branch. **Not tested on the device** (the last version tested on the device is 7.3.5-v73d, 2026-11-23). No built .deb is published.
+
+### Changed
+
+- Follows Linux 7.3.5 → 7.3.7 (`7.3.7-v73e`). Patches v73-0001 to 0036, v73-1001 and v73-1002 all apply without changes (v73-0021 is only one line off; the patches were regenerated against 7.3.7). No patch was dropped.
+- The new 7.3.7 option `RTC_HCTOSYS_TIME32_LIMIT` keeps the kernel's default (y).
+
+### Checked and not checked
+
+- Checked (by machine only): all patches apply to the signed tag v7.3.7; zImage and modules build; no new build warnings compared with 7.3.5-v73d (0 in both).
+- Not checked: everything on the device (boot, trial boot and confirm, hibernate, suspend, poweroff, keys, display, charging).
+- Poweroff in particular: 7.3.7 brings the kernel.org change "mfd: rk8xx: Register poweroff handler in atomic phase", which moves the RK818 power-off write from the power-off prepare step to the final step (I2C with interrupts disabled). The wait handler of v73-0015 still runs after it, but the description of v73-0015 and the comments in rk8xx-core.c and rk818_charger.c still describe the state before this change. The poweroff test passed on 7.3.5 does not carry over to 7.3.7.
+
+
 ## [2026.11.18] - 2026-11-18
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.

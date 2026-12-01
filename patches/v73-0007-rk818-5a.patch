@@ -12,7 +12,7 @@ This first stage only reads; no register is written.
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
 diff --git a/drivers/mfd/rk8xx-core.c b/drivers/mfd/rk8xx-core.c
-index 3dcf6abfda74..b15c40bbef1a 100644
+index 21182df45d1b..962c2f0cf1ae 100644
 --- a/drivers/mfd/rk8xx-core.c
 +++ b/drivers/mfd/rk8xx-core.c
 @@ -70,6 +70,13 @@ static const struct mfd_cell rk801s[] = {
