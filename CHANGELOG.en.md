@@ -4,6 +4,21 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [7.3.8-v73f] - 2026-12-07
+
+A preservation release of the `linux-7.3` branch. **Not tested on the device** (the last version tested on the device is 7.3.5-v73d, 2026-11-23). No built .deb is distributed.
+
+### Changed
+
+- Follows Linux 7.3.7 → 7.3.8 (`7.3.8-v73f`). Patches v73-0001 to 0036, v73-1001 and v73-1002 all apply without changes (not even line offsets; 7.3.8 does not change the files the patches touch). No patch was dropped.
+- The configuration (`configs/dm250.config`) is unchanged.
+
+### Checked and not checked
+
+- Checked (by machine only): all patches apply to the signed tag v7.3.8; zImage and modules build; no new build warnings compared with 7.3.7-v73e (0 in both).
+- Not checked: everything on the device (boot, trial boot and confirmation, hibernate, suspend, poweroff, keys, display, charging). The poweroff note in the 7.3.7 section still applies.
+
+
 ## [7.3.7-v73e] - 2026-12-01
 
 A preservation build on the `linux-7.3` branch. **Not tested on the device** (the last version tested on the device is 7.3.5-v73d, 2026-11-23). No built .deb is published.

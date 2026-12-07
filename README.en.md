@@ -1,6 +1,6 @@
 # pomera-kernel (Linux kernel for the Pomera DM250)
 
-> **A preservation build without testing on the device (7.3.7-v73e). The last version tested on the device is 7.3.5-v73d (2026-11-23).** The patches were moved to the new 7.3.y and only checked by machine: they all apply, the kernel builds, and there are no new build warnings.
+> **A preservation build without testing on the device (7.3.8-v73f). The last version tested on the device is 7.3.5-v73d (2026-11-23).** The patches were moved to the new 7.3.y and only checked by machine: they all apply, the kernel builds, and there are no new build warnings.
 >
 > **This branch (`linux-7.3`) is under development. General users should not use it.** If you can build kernels yourself, you can try it at your own risk (no warranty; see the disclaimer below): as of Linux 7.3.5 (7.3.5-v73d) it passes the same tests as the 6.18 line (trial boot, confirm, hibernate, rollback, SD and Wi-Fi load together, suspend, poweroff, keys, low-battery shutdown). No built .deb is published; build it yourself with `scripts/stable.sh` and the rest.
 > It carries the move to Linux 7.3, the next main line. The patches are `v73-00xx` (moved from 6.18, same numbers) and `v73-1xxx` (added for 7.3). `configs/dm250.config` is the 7.3 configuration and enables MGLRU (`CONFIG_LRU_GEN`).
