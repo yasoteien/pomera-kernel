@@ -4,6 +4,15 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.08] - 2026-12-08
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
+
+### Changed
+
+- Follow Linux 6.18 LTS from 6.18.66 to 6.18.67 (`pomera-kernel-6.18.67-wk20261207`), including fixes to futex, Bluetooth (L2CAP, SMP, MGMT, hci_core, hci_sync), the GPU (the DRM scheduler used by lima), TCP, IPv6, ext4 and ALSA (e.g. CVE-2026-98788, CVE-2026-143770, CVE-2026-143661).
+- The DM250 patches (0001 to 0037), U-Boot (`dm250.8`) and `pomera-kernel-tools` (0.9) are the same as in the previous release.
+
 ## [2026.12.01] - 2026-12-01
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
