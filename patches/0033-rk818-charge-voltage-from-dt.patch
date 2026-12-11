@@ -16,7 +16,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 20 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index e6a944bc0..4744772bc 100644
+index e6a944bc0ae6..4744772bc72a 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -50,8 +50,12 @@
@@ -69,6 +69,3 @@ index e6a944bc0..4744772bc 100644
  
  	table = power_supply_find_ocv2cap_table(info, RK818_OCV_TEMP_C, &len);
  	if (table) {
--- 
-2.47.3
-

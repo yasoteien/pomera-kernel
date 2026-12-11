@@ -20,7 +20,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 16 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index a09d4df45..1c0a33399 100644
+index a09d4df450ff..1c0a3339935a 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -1513,6 +1513,15 @@ static int rk818_charger_probe(struct platform_device *pdev)
@@ -63,6 +63,3 @@ index a09d4df45..1c0a33399 100644
  	if (ret)
  		return ret;
  
--- 
-2.47.3
-

@@ -16,7 +16,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 32 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/input/keyboard/tc3589x-keypad.c b/drivers/input/keyboard/tc3589x-keypad.c
-index 8ba52fcd3..80d36a906 100644
+index 8ba52fcd3102..80d36a906e41 100644
 --- a/drivers/input/keyboard/tc3589x-keypad.c
 +++ b/drivers/input/keyboard/tc3589x-keypad.c
 @@ -219,6 +219,29 @@ static bool tc3589x_keypad_is_modifier(unsigned short keycode)
@@ -86,6 +86,3 @@ index 8ba52fcd3..80d36a906 100644
  }
  
  static irqreturn_t tc3589x_keypad_irq(int irq, void *dev)
--- 
-2.47.3
-

@@ -9,9 +9,11 @@ at different data. Use unflatten_and_copy_device_tree().
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
---- a/arch/arm/kernel/setup.c	2026-11-03 22:40:01.648901008 +0900
-+++ b/arch/arm/kernel/setup.c	2026-11-03 22:40:01.692900182 +0900
-@@ -1163,7 +1163,15 @@
+diff --git a/arch/arm/kernel/setup.c b/arch/arm/kernel/setup.c
+index 0bfd66c7ada0..ada21432c834 100644
+--- a/arch/arm/kernel/setup.c
++++ b/arch/arm/kernel/setup.c
+@@ -1163,7 +1163,15 @@ void __init setup_arch(char **cmdline_p)
  		register_restart_handler(&arm_restart_nb);
  	}
  

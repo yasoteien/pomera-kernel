@@ -38,7 +38,7 @@ set -euo pipefail
 
 GREG_FPR=647F28654894E3BD457199BE38DBBDC86092693E
 REMOTE=https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
-KB=/var/tmp/kbuild/stable
+KB=/var/tmp/kbuild/v73
 GIT=$KB/linux
 
 cd "$(dirname "$0")"

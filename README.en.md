@@ -1,8 +1,8 @@
 # pomera-kernel (Linux kernel for the Pomera DM250)
 
-A Linux kernel for running Debian on the King Jim Pomera DM250 (Japanese model). It is Linux 6.18 LTS (kernel.org longterm) with patches for the DM250, shipped as Debian packages (.deb) from an apt repository and rebuilt once a week with the latest Linux 6.18 LTS release.
+A Linux kernel for running Debian on the King Jim Pomera DM250 (Japanese model). It is Linux 7.3 with patches for the DM250, shipped as Debian packages (.deb) from an apt repository and rebuilt once a week with the latest Linux 7.3 release. It moved from Linux 6.18 LTS to 7.3 on 2026-12-12 (7.3 is planned to be the next LTS; kernel.org has not marked it longterm yet).
 
-- It follows kernel.org Linux 6.18 LTS. It does not follow the kernel updates of ichinomoto's image (it is built independently of the image's kernel).
+- It follows kernel.org Linux 7.3 (Linux 6.18 LTS until 2026-12-11). It does not follow the kernel updates of ichinomoto's image (it is built independently of the image's kernel).
 - It is also separate from the kernel Debian 13 ships (the 6.12 series). The rest of Debian 13 keeps being updated by Debian's apt as before. The Japanese README is the authoritative one.
 
 - Only the Japanese DM250. The US model (DM250US) and other models are refused by the package.

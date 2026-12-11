@@ -16,7 +16,7 @@ while charging. The LEDs follow the battery status.
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index 394157925..a09d4df45 100644
+index 394157925c54..a09d4df450ff 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -113,6 +113,13 @@

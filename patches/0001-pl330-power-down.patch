@@ -59,9 +59,11 @@ Signed-off-by: Mizuno Miotsuki <founder@crepuse.com>
 Link: https://lore.kernel.org/all/20261015-review-pl330-pm-original-v3-v3-1-5be09f37df77@crepuse.com/
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
---- a/drivers/dma/pl330.c	2026-07-30 20:05:57.000000000 +0900
-+++ b/drivers/dma/pl330.c	2026-11-02 16:43:24.380740771 +0900
-@@ -2090,7 +2090,7 @@
+diff --git a/drivers/dma/pl330.c b/drivers/dma/pl330.c
+index 6214d9000db8..17264a05d20d 100644
+--- a/drivers/dma/pl330.c
++++ b/drivers/dma/pl330.c
+@@ -2090,7 +2090,7 @@ static void pl330_tasklet(struct tasklet_struct *t)
  		spin_lock(&pch->thread->dmac->lock);
  		_stop(pch->thread);
  		spin_unlock(&pch->thread->dmac->lock);

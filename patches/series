@@ -35,3 +35,5 @@
 0035-rk818-ts1-reading-overheat.patch
 0036-rk818-hot-threshold-from-monitor.patch
 0037-rk8xx-poweroff-prepare-too.patch
+0038-rockchip-lvds-keep-panel.patch
+0039-rk818-system-dfl-wq.patch

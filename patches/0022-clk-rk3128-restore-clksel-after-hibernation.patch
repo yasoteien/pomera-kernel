@@ -13,8 +13,10 @@ their muxes, with the USB PHY PLL kept running meanwhile.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
---- a/drivers/clk/rockchip/clk-rk3128.c	2026-11-04 08:37:16.220116065 +0900
-+++ b/drivers/clk/rockchip/clk-rk3128.c	2026-11-04 11:45:37.148042323 +0900
+diff --git a/drivers/clk/rockchip/clk-rk3128.c b/drivers/clk/rockchip/clk-rk3128.c
+index 7c3d92af12df..2a3698f383ce 100644
+--- a/drivers/clk/rockchip/clk-rk3128.c
++++ b/drivers/clk/rockchip/clk-rk3128.c
 @@ -9,6 +9,8 @@
  #include <linux/of.h>
  #include <linux/of_address.h>
@@ -24,7 +26,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  #include <dt-bindings/clock/rk3128-cru.h>
  #include "clk.h"
  
-@@ -570,6 +572,143 @@
+@@ -570,6 +572,143 @@ static const char *const rk3128_critical_clocks[] __initconst = {
  	"sclk_timer5",
  };
  
@@ -168,7 +170,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  static struct rockchip_clk_provider *__init rk3128_common_clk_init(struct device_node *np,
  								   unsigned long soc_nr_clks)
  {
-@@ -608,6 +747,11 @@
+@@ -608,6 +747,11 @@ static struct rockchip_clk_provider *__init rk3128_common_clk_init(struct device
  
  	rockchip_register_restart_notifier(ctx, RK2928_GLB_SRST_FST, NULL);
  

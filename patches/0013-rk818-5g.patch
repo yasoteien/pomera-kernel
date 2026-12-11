@@ -6,6 +6,8 @@ the kernel's hw_protection fallback.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index 550039e7ee80..a0937d6ceeeb 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -7,14 +7,15 @@
@@ -41,7 +43,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  /* Raising the USB input limit on a powered hub, one step per try */
  #define RK818_RAMP_TICK_MS		1000
-@@ -146,6 +153,7 @@
+@@ -146,6 +153,7 @@ static const struct {
  	{ RK818_DATA_TIMER_REG, 0xff },
  	{ RK818_DATA_FLAGS_REG, RK818_FLAGS_RESEED | RK818_FLAGS_RESEED_REST |
  				RK818_FLAGS_VALID },
@@ -49,7 +51,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  };
  
  /* The 32 bit registers this stage may write */
-@@ -308,6 +316,7 @@
+@@ -308,6 +316,7 @@ struct rk818_charger {
  	int shutdown_uv;
  	/* Set once the low battery shutdown has started */
  	bool dead;
@@ -57,7 +59,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  	/* The USB input limit and its ramp, under ilim_lock */
  	struct mutex ilim_lock;
-@@ -610,6 +619,13 @@
+@@ -610,6 +619,13 @@ static int rk818_gauge_init(struct rk818_charger *ch)
  }
  
  /* Called with lock held */
@@ -71,7 +73,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  static int rk818_gauge_update(struct rk818_charger *ch)
  {
  	unsigned int sup, mon;
-@@ -633,8 +649,7 @@
+@@ -633,8 +649,7 @@ static int rk818_gauge_update(struct rk818_charger *ch)
  		return ret;
  	plugged = mon & RK818_PLUG_IN_STS;
  
@@ -81,7 +83,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  		if (!ch->low_volt) {
  			ch->low_volt = true;
  			ch->low_volt_since = jiffies;
-@@ -1252,8 +1267,11 @@
+@@ -1252,8 +1267,11 @@ static void rk818_monitor_work(struct work_struct *work)
  				ret = rk818_save_gauge(ch, 0, ch->design_uah);
  		}
  		mutex_unlock(&ch->lock);
@@ -95,7 +97,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	} else {
  		if (ret) {
  			ch->neg_cnt = false;
-@@ -1277,6 +1295,40 @@
+@@ -1277,6 +1295,40 @@ static void rk818_monitor_work(struct work_struct *work)
  			   msecs_to_jiffies(RK818_MONITOR_MS));
  }
  
@@ -136,13 +138,13 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  /* Charge current: 1.0 A to 3.0 A in steps of 0.2 A */
  static int rk818_cc_sel(int ua)
  {
-@@ -1667,6 +1719,9 @@
- 	ret = devm_delayed_work_autocancel(dev, &ch->led_work, rk818_led_work);
+@@ -1665,6 +1717,9 @@ static int rk818_charger_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
-+	ret = devm_delayed_work_autocancel(dev, &ch->off_work, rk818_off_work);
+ 	ret = devm_delayed_work_autocancel(dev, &ch->led_work, rk818_led_work);
 +	if (ret)
 +		return ret;
++	ret = devm_delayed_work_autocancel(dev, &ch->off_work, rk818_off_work);
+ 	if (ret)
+ 		return ret;
  
- 	if (ch->edev) {
- 		ch->nb.notifier_call = rk818_cable_changed;

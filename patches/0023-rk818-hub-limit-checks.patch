@@ -8,8 +8,10 @@ when the voltage range is not set yet.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
---- a/drivers/power/supply/rk818_charger.c	2026-11-04 11:46:39.594806688 +0900
-+++ b/drivers/power/supply/rk818_charger.c	2026-11-04 11:46:39.614806293 +0900
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index 4b44199f30f5..394157925c54 100644
+--- a/drivers/power/supply/rk818_charger.c
++++ b/drivers/power/supply/rk818_charger.c
 @@ -1,5 +1,7 @@
  // SPDX-License-Identifier: GPL-2.0-only
  /*
@@ -31,7 +33,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  static int rk818_set_max_ua(const char *val, const struct kernel_param *kp)
  {
-@@ -227,6 +230,9 @@ static int rk818_set_max_ua(const char *
+@@ -227,6 +230,9 @@ static int rk818_set_max_ua(const char *val, const struct kernel_param *kp)
  	if (ret)
  		return ret;
  
@@ -41,7 +43,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	/* 1 is skipped: 800 mA in the vendor kernel's table, 80 mA in the datasheet */
  	if (ua) {
  		for (i = 0; i < ARRAY_SIZE(rk818_ilim_ua); i++)
-@@ -488,9 +494,11 @@ static int rk818_voltage_capacity(struct
+@@ -488,9 +494,11 @@ static int rk818_voltage_capacity(struct rk818_charger *ch, int uv)
  
  	if (ch->ocv)
  		cap = power_supply_ocv2cap_simple(ch->ocv, ch->ocv_len, uv);
@@ -66,7 +68,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
   */
  static int rk818_update_input(struct rk818_charger *ch)
  {
-@@ -964,9 +973,15 @@ static int rk818_update_input(struct rk8
+@@ -964,9 +973,15 @@ static int rk818_update_input(struct rk818_charger *ch)
  		case POWER_SUPPLY_USB_TYPE_CDP:
  			ua = min(ch->input_ua, 1500000);
  			break;

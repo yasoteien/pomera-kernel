@@ -18,7 +18,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 28 insertions(+)
 
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index 729cff467..97aa88a21 100644
+index 729cff467f23..97aa88a2142c 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -53,12 +53,25 @@
@@ -76,6 +76,3 @@ index 729cff467..97aa88a21 100644
  	return rk818_update(ch->regmap, RK818_SUP_STS_REG, RK818_SUP_STS_ILIM_MASK,
  			    RK818_SUP_STS_ILIM_EN);
  }
--- 
-2.47.3
-

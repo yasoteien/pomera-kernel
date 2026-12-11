@@ -20,7 +20,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 27 insertions(+), 13 deletions(-)
 
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index 4744772bc..d9b67965a 100644
+index 4744772bc72a..d9b67965a86f 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -36,6 +36,7 @@
@@ -102,6 +102,3 @@ index 4744772bc..d9b67965a 100644
  		return -EBUSY;
  	}
  	mutex_unlock(&ch->lock);
--- 
-2.47.3
-

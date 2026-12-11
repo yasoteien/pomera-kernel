@@ -4,6 +4,17 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.12] - 2026-12-12
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy. If it does not boot properly, it goes back to the previous release (6.18) by itself.
+
+### Changed
+
+- Follow **Linux 7.3** instead of Linux 6.18 LTS (`pomera-kernel-7.3.8-wk20261211`). Greg Kroah-Hartman has said 7.3 is planned to be the next LTS. kernel.org has not marked it longterm yet, but we move without waiting. Alpine Linux 3.25 and Ubuntu 26.10 also use 7.3.
+- The DM250 patches are ported to 7.3 (0001 to 0039). 0038 (keep the LVDS panel reference) and 0039 (move the RK818 forced power-off work to the 7.3 workqueue) are new for 7.3. 0004, 0007, 0016 and 0019 were adjusted to upstream changes in 7.3.
+- `pomera-kernel-tools` 0.10 (handles 7.3 version names). U-Boot (`dm250.8`) is the same as before.
+- This release ends the maintenance of the 6.18 series. The last 6.18 release is 2026.12.08 (6.18.67).
+
 ## [2026.12.08] - 2026-12-08
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.

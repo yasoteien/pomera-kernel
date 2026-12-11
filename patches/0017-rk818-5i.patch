@@ -6,6 +6,8 @@ blink red on a low battery while unplugged.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index 164082cef8a7..e04c3a002ee0 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -7,8 +7,8 @@
@@ -28,7 +30,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  /*
   * Testing only: power off at this voltage instead of the battery minimum.
-@@ -264,6 +266,29 @@
+@@ -264,6 +266,29 @@ static const struct kernel_param_ops rk818_max_ua_ops = {
  module_param_cb(unknown_max_ua, &rk818_max_ua_ops, &unknown_max_ua, 0644);
  MODULE_PARM_DESC(unknown_max_ua, "Highest USB input limit on a powered hub (uA, 0: stay at 450 mA)");
  
@@ -58,7 +60,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  enum rk818_ramp_phase {
  	RK818_RAMP_IDLE,
  	RK818_RAMP_SETTLE,
-@@ -281,7 +306,10 @@
+@@ -281,7 +306,10 @@ enum rk818_led_state {
  	RK818_LED_OFF,
  	RK818_LED_GREEN,
  	RK818_LED_RED,
@@ -70,7 +72,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  };
  
  struct rk818_charger {
-@@ -1231,44 +1259,57 @@
+@@ -1231,44 +1259,57 @@ static void rk818_ramp_work(struct work_struct *work)
  }
  
  /*

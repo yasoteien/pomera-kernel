@@ -17,7 +17,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 20 insertions(+), 3 deletions(-)
 
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index 793d91543..729cff467 100644
+index 793d91543728..729cff467f23 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -52,6 +52,7 @@
@@ -87,6 +87,3 @@ index 793d91543..729cff467 100644
  	}
  
  	ret = rk818_charger_init(ch);
--- 
-2.47.3
-

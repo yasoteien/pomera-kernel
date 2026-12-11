@@ -82,7 +82,8 @@ check_device() {
 	[ "$p1" -ge $(( (SLOT_R[0] + 1) * 2048 )) ] || die "p1 が 24MiB の RSCE と重なる（start=$p1）。何もしない"
 }
 
-valid_ver() { [[ "$1" =~ ^6\.18\.[0-9]+-[a-z0-9]+$ ]] || die "版の名前が違う: $1（6.18.<数>-<印>）"; }
+# 0.10: 7.3 系の版の名前も通す（2026-12-11、6.18 から 7.3 へ移る。apt で上がる時に新しい tools が 7.3 の組を扱う）
+valid_ver() { [[ "$1" =~ ^(6\.18|7\.3)\.[0-9]+-[a-z0-9]+$ ]] || die "版の名前が違う: $1（6.18|7.3.<数>-<印>）"; }
 
 # 版の組がそろっているか（sha256sums で照合）
 check_set() {
@@ -288,7 +289,7 @@ write_keep() {  # 0.9: 引数で版を足せる（image-init が、まだ動い�
 	local v vs=() t
 	for v in "$(boot_pair 2>/dev/null || true)" "$(prev_name 2>/dev/null || true)" \
 		"$(uname -r)" "$(cat "$VAR/pending" 2>/dev/null || true)" "$@"; do
-		[[ "$v" =~ ^6\.18\.[0-9]+-[a-z0-9]+$ ]] && [ -d "$LIB/$v" ] || continue
+		[[ "$v" =~ ^(6\.18|7\.3)\.[0-9]+-[a-z0-9]+$ ]] && [ -d "$LIB/$v" ] || continue
 		[[ " ${vs[*]} " == *" $v "* ]] || vs+=("$v")
 	done
 	[ "${POMERA_KERNEL_TEST:-}" = 1 ] && return 0
@@ -467,7 +468,7 @@ rollback_table() {
 	cp "$d/uboot.img" "$VAR/rollback.img"
 	# 表を読む U-Boot に戻すなら、その U-Boot が戻す先の組を選ぶように表を書く（組 0 を指す表もある）
 	if [ "$tk" = table ] && [ "$(slot_by_tables)" != "$ts" ]; then
-		nm=$(slot_pair "$ts"); [[ "$nm" =~ ^6\.18\.[0-9]+-[a-z0-9]+$ ]] || nm=-
+		nm=$(slot_pair "$ts"); [[ "$nm" =~ ^(6\.18|7\.3)\.[0-9]+-[a-z0-9]+$ ]] || nm=-
 		write_table "$ts" "$nm"
 	fi
 	if [ "$tu" != "$cur" ]; then
@@ -536,7 +537,7 @@ rollback_do() {
 		write_region "$VAR/prev/rsce.bin" "${SLOT_R[0]}"
 		rm -rf "$VAR/prev"; mv "$VAR/prev.new" "$VAR/prev"
 	fi
-	v=$(boot_pair); if [[ "$v" =~ ^6\.18\.[0-9]+-[a-z0-9]+$ ]]; then echo "$v" > "$VAR/current"; else rm -f "$VAR/current"; fi
+	v=$(boot_pair); if [[ "$v" =~ ^(6\.18|7\.3)\.[0-9]+-[a-z0-9]+$ ]]; then echo "$v" > "$VAR/current"; else rm -f "$VAR/current"; fi
 	write_keep
 }
 

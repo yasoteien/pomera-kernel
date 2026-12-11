@@ -7,11 +7,13 @@ the values the vendor kernel of that device uses.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
---- a/drivers/gpu/drm/rockchip/rockchip_lvds.c	2026-07-30 20:05:57.000000000 +0900
-+++ b/drivers/gpu/drm/rockchip/rockchip_lvds.c	2026-11-02 22:18:16.404345960 +0900
-@@ -426,6 +426,71 @@
- 	drm_panel_unprepare(lvds->panel);
- }
+diff --git a/drivers/gpu/drm/rockchip/rockchip_lvds.c b/drivers/gpu/drm/rockchip/rockchip_lvds.c
+index 505c6c56736d..ef19675d1f7f 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_lvds.c
++++ b/drivers/gpu/drm/rockchip/rockchip_lvds.c
+@@ -430,6 +430,71 @@ static const struct drm_encoder_funcs rockchip_lvds_encoder_funcs = {
+ 	.destroy = drm_encoder_cleanup,
+ };
  
 +/* GRF_LVDS_CON0 as the author kernel writes it (rk3128_lvds_encoder_enable) */
 +static int rk3126_lvds_grf_value(struct rockchip_lvds *lvds, u32 *val)
@@ -81,7 +83,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  static const
  struct drm_encoder_helper_funcs rk3288_lvds_encoder_helper_funcs = {
  	.enable = rk3288_lvds_encoder_enable,
-@@ -503,6 +568,38 @@
+@@ -507,6 +572,38 @@ static int px30_lvds_probe(struct platform_device *pdev,
  	return phy_power_on(lvds->dphy);
  }
  
@@ -120,10 +122,11 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  static const struct rockchip_lvds_soc_data rk3288_lvds_data = {
  	.probe = rk3288_lvds_probe,
  	.helper_funcs = &rk3288_lvds_encoder_helper_funcs,
-@@ -515,6 +612,14 @@
+@@ -518,6 +615,14 @@ static const struct rockchip_lvds_soc_data px30_lvds_data = {
+ };
  
  static const struct of_device_id rockchip_lvds_dt_ids[] = {
- 	{
++	{
 +		.compatible = "rockchip,rk3126-lvds",
 +		.data = &rk3126_lvds_data
 +	},
@@ -131,12 +134,13 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 +		.compatible = "rockchip,rk3128-lvds",
 +		.data = &rk3126_lvds_data
 +	},
-+	{
+ 	{
  		.compatible = "rockchip,rk3288-lvds",
  		.data = &rk3288_lvds_data
- 	},
---- a/drivers/gpu/drm/rockchip/rockchip_lvds.h	2026-07-30 20:05:57.000000000 +0900
-+++ b/drivers/gpu/drm/rockchip/rockchip_lvds.h	2026-11-02 22:18:16.404345960 +0900
+diff --git a/drivers/gpu/drm/rockchip/rockchip_lvds.h b/drivers/gpu/drm/rockchip/rockchip_lvds.h
+index 2d92447d819b..2620f3e37c2c 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_lvds.h
++++ b/drivers/gpu/drm/rockchip/rockchip_lvds.h
 @@ -121,4 +121,12 @@
  #define   PX30_LVDS_P2S_EN(val)			FIELD_PREP_WM16(BIT(6), (val))
  #define   PX30_LVDS_VOP_SEL(val)		FIELD_PREP_WM16(BIT(1), (val))

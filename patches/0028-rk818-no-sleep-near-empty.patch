@@ -22,7 +22,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 43 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
-index 1c0a33399..793d91543 100644
+index 1c0a3339935a..793d91543728 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -99,6 +99,12 @@
@@ -98,6 +98,3 @@ index 1c0a33399..793d91543 100644
  
  static struct platform_driver rk818_charger_driver = {
  	.probe = rk818_charger_probe,
--- 
-2.47.3
-

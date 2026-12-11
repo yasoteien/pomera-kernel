@@ -36,7 +36,7 @@ MV=${POMERA_META_VER:-$(TZ=Asia/Tokyo date +%Y.%m.%d)}   # メタの版
 [[ -z "$REV" || "$REV" =~ ^[0-9]+$ ]] || { echo "組み直しの番号は数字: $REV" >&2; exit 1; }
 cd "$(dirname "$0")"
 TOP=$PWD
-[[ "$V" =~ ^6\.18\.[0-9]+-[a-z0-9]+$ ]] || { echo "版の名前が違う: $V" >&2; exit 1; }
+[[ "$V" =~ ^(6\.18|7\.3)\.[0-9]+-[a-z0-9]+$ ]] || { echo "版の名前が違う: $V" >&2; exit 1; }
 [ $META_ONLY = 1 ] || {
 [ "$(stat -c %s "$KRNL")" = 12582912 ] && [ "$(head -c 4 "$KRNL")" = KRNL ] || { echo "$KRNL が 12MiB の KRNL でない" >&2; exit 1; }
 [ "$(stat -c %s "$RSCE")" = 1048576 ] && [ "$(head -c 4 "$RSCE")" = RSCE ] || { echo "$RSCE が 1MiB の RSCE でない" >&2; exit 1; }
@@ -203,7 +203,7 @@ else
 	(cd "$I/usr/lib/pomera-kernel/$V" && sha256sum krnl-12M.bin rsce.bin dtb > sha256sums)
 fi
 chmod 0644 "$I/usr/lib/pomera-kernel/$V"/*
-docs "$I" "$P" "$PV" "本家 6.18 longterm ＋ DM250 のパッチ（patches/series）。素材は試験 SD で合格した物" changelog.Debian.gz
+docs "$I" "$P" "$PV" "本家 7.3 ＋ DM250 のパッチ（patches/series）。素材は試験 SD で合格した物" changelog.Debian.gz
 install -d "$I/DEBIAN"
 cat > "$I/DEBIAN/control" <<EOF
 Package: $P
@@ -216,7 +216,7 @@ Section: kernel
 Priority: optional
 Homepage: https://github.com/yasoteien
 Description: Linux $V for the King Jim Pomera DM250
- Linux 6.18 longterm with the DM250 patches (PL330, RK3128 LVDS, TC3589x
+ Linux 7.3 with the DM250 patches (PL330, RK3128 LVDS, TC3589x
  keypad, USB charger detection, RK818 charger and fuel gauge, hibernation
  fixes). Ships the modules, the kernel in Rockchip KRNL format and the
  matching device tree in RSCE format. Nothing is written to the SD card at

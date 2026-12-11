@@ -14,7 +14,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  1 file changed, 8 deletions(-)
 
 diff --git a/drivers/input/keyboard/tc3589x-keypad.c b/drivers/input/keyboard/tc3589x-keypad.c
-index f42e81ce8..8ba52fcd3 100644
+index f42e81ce82ce..8ba52fcd3102 100644
 --- a/drivers/input/keyboard/tc3589x-keypad.c
 +++ b/drivers/input/keyboard/tc3589x-keypad.c
 @@ -77,10 +77,6 @@
@@ -39,6 +39,3 @@ index f42e81ce8..8ba52fcd3 100644
  	for (i = 0; i < TC3589x_KBDCODE_NUM; i++) {
  		if ((kbd_code[i] & KP_NO_VALID_KEY_MASK) == KP_NO_VALID_KEY_MASK)
  			break;
--- 
-2.47.3
-

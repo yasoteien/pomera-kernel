@@ -6,9 +6,10 @@ of the source. Nothing else is written.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
-diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
---- a/drivers/power/supply/rk818_charger.c	2026-11-02 23:00:46.057878449 +0900
-+++ b/drivers/power/supply/rk818_charger.c	2026-11-02 23:01:57.608569026 +0900
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index 7be96e916eca..c3eea003770f 100644
+--- a/drivers/power/supply/rk818_charger.c
++++ b/drivers/power/supply/rk818_charger.c
 @@ -7,12 +7,14 @@
   * vendor kernel of that device, so that both kernels can be booted on
   * one machine without upsetting each other's state of charge.
@@ -95,7 +96,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  enum rk818_chg_sts {
  	RK818_CHG_OFF,
  	RK818_CHG_WAKEUP,
-@@ -86,6 +110,7 @@
+@@ -86,6 +110,7 @@ struct rk818_charger {
  	struct power_supply *ac;
  	struct power_supply *usb;
  	struct extcon_dev *edev;
@@ -103,7 +104,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  	struct delayed_work work;
  	/* Serialises use of the fuel gauge */
  	struct mutex lock;
-@@ -450,10 +475,54 @@
+@@ -450,10 +475,54 @@ static int rk818_ext_get_property(struct power_supply *psy,
  	return 0;
  }
  
@@ -158,7 +159,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  
  	power_supply_changed(ch->bat);
  	power_supply_changed(ch->ac);
-@@ -463,6 +532,29 @@
+@@ -463,6 +532,29 @@ static void rk818_monitor_work(struct work_struct *work)
  			   msecs_to_jiffies(RK818_MONITOR_MS));
  }
  
@@ -188,7 +189,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  static const enum power_supply_property rk818_bat_props[] = {
  	POWER_SUPPLY_PROP_PRESENT,
  	POWER_SUPPLY_PROP_STATUS,
-@@ -647,7 +739,7 @@
+@@ -647,7 +739,7 @@ static int rk818_charger_probe(struct platform_device *pdev)
  	struct power_supply_config cfg = {};
  	struct device *dev = &pdev->dev;
  	struct rk818_charger *ch;
@@ -197,7 +198,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  
  	ch = devm_kzalloc(dev, sizeof(*ch), GFP_KERNEL);
  	if (!ch)
-@@ -699,15 +791,58 @@
+@@ -699,15 +791,58 @@ static int rk818_charger_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  
@@ -228,9 +229,9 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  	queue_delayed_work(system_freezable_wq, &ch->work, 0);
 -	dev_info(dev, "RK818 battery monitor initialized (read only)\n");
 +	dev_info(dev, "RK818 battery monitor initialized\n");
- 	return 0;
- }
- 
++	return 0;
++}
++
 +static int rk818_charger_suspend(struct device *dev)
 +{
 +	struct rk818_charger *ch = dev_get_drvdata(dev);
@@ -243,9 +244,9 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
 +	struct rk818_charger *ch = dev_get_drvdata(dev);
 +
 +	mod_delayed_work(system_freezable_wq, &ch->work, 0);
-+	return 0;
-+}
-+
+ 	return 0;
+ }
+ 
 +static DEFINE_SIMPLE_DEV_PM_OPS(rk818_charger_pm, rk818_charger_suspend,
 +				rk818_charger_resume);
 +

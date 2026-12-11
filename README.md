@@ -1,8 +1,8 @@
 # pomera-kernel（ポメラ DM250 の Linux カーネル）
 
-キングジムのポメラ DM250（日本版）で Debian を動かすための Linux カーネルです。Linux 6.18 LTS（kernel.org の longterm）に DM250 用のパッチを当てて組み、Debian のパッケージ（.deb）と apt の置き場で配ります。毎週 1 回、Linux 6.18 LTS の最新の版を取り込んで出し直します。
+キングジムのポメラ DM250（日本版）で Debian を動かすための Linux カーネルです。Linux 7.3 に DM250 用のパッチを当てて組み、Debian のパッケージ（.deb）と apt の置き場で配ります。毎週 1 回、Linux 7.3 の最新の版を取り込んで出し直します。2026-12-12 に Linux 6.18 LTS から 7.3 へ移りました（7.3 は次の LTS の予定。kernel.org の longterm の指定はまだ）。
 
-- 追従する先は kernel.org の Linux 6.18 LTS です。ichinomoto 氏のイメージのカーネルの更新には追従しません（イメージのカーネルとは別に、独自に組んでいます）。
+- 追従する先は kernel.org の Linux 7.3 です（2026-12-11 まで 6.18 LTS）。ichinomoto 氏のイメージのカーネルの更新には追従しません（イメージのカーネルとは別に、独自に組んでいます）。
 - Debian 13 が配るカーネル（6.12 系）とも別の物です。カーネル以外の Debian 13 のソフトは、これまでどおり Debian の apt で更新されます。
 
 - 対象は DM250 の日本版だけです。US 版（DM250US）とほかの機種では入りません（パッケージが機種を調べて断ります）。
@@ -124,9 +124,9 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 
 | 置き場 | 中身 |
 |---|---|
-| `patches/` | Linux 6.18 LTS に当てるパッチと順番（`series`） |
+| `patches/` | Linux 7.3 に当てるパッチと順番（`series`） |
 | `configs/` | カーネルの設定 |
-| `scripts/` | Linux 6.18 LTS の版を取ってパッチを当てて組む台本 |
+| `scripts/` | Linux 7.3 の版を取ってパッチを当てて組む台本 |
 | `deb/` | .deb を組む台本と、試し起動・確定・戻しの道具（`pomera-kernel`）、hibernate の時に無線のモジュールを外して入れ直す台本 |
 | `dts/` | デバイスツリー。イメージの DTS（`rk3128-pomera-dm250-image.dts`）と、それを直す台本（`mk_leds.sh`・`mk_panel.sh`）、SD カードの RSCE を組む台本（`mk_rsce.sh`） |
 | `uboot/` | SD カードの U-Boot のソース（U-Boot v2026.07（公式） に当てるパッチ・組む台本・組んだ物の sha256） |

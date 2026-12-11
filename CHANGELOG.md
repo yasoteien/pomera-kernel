@@ -4,6 +4,17 @@
 
 **試験版です。無保証で、使うのは自己責任です。** キングジム、および ichinomoto 氏が ekesete.net（https://www.ekesete.net/log/?p=9565）で公開されている DM250 用 Debian 13 イメージ（以下「イメージ」）とは関係のない、非公式の物です。入れる前に SD カードの写しを取ってください（README の「免責」）。
 
+## [2026.12.12] - 2026-12-12
+
+上げ方: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。次の起動で新しい版を 1 回だけ試し、正常なら確定します。うまく起動しない時は、自動で前の版（6.18）に戻ります。
+
+### 変更
+
+- 追従する先を Linux 6.18 LTS から **Linux 7.3** に移しました（`pomera-kernel-7.3.8-wk20261211`）。7.3 は Greg Kroah-Hartman 氏が次の LTS にする予定と表明している版です。kernel.org の longterm の指定はまだですが、指定を待たずに移ります。Alpine Linux 3.25 と Ubuntu 26.10 も 7.3 を採っています。
+- DM250 用のパッチを 7.3 に載せ替えました（0001〜0039）。0038（LVDS のパネルの参照を持ち続ける）と 0039（RK818 の強制電源断の処理を 7.3 の workqueue へ）は 7.3 で足した物です。0004・0007・0016・0019 は 7.3 の本家の変更に合わせて直しました。
+- `pomera-kernel-tools` 0.10（7.3 の版の名前を扱えるようにした）。U-Boot（`dm250.8`）は前と同じ。
+- 6.18 系の保守はこの版で終えます。最後の 6.18 は 2026.12.08（6.18.67）です。
+
 ## [2026.12.08] - 2026-12-08
 
 上げ方: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。次の起動で新しい版を 1 回だけ試し、正常なら確定します。

@@ -3,7 +3,8 @@ From: yasoteien <263659156+yasoteien@users.noreply.github.com>
 Date: Tue, 24 Nov 2026 16:07:36 +0900
 Subject: [PATCH] mfd: rk8xx: Also set DEV_OFF in the power-off prepare step
 
-Since "mfd: rk8xx: Register poweroff handler in atomic phase" (6.18.65),
+Since "mfd: rk8xx: Register poweroff handler in atomic phase" (725b4ba6e592,
+7.3.7),
 rk808_power_off() runs only in the final power-off step, after
 smp_send_stop() and with interrupts off. The I2C transfer there uses the
 polling path of i2c-rk3x, but the regmap lock is a mutex: if another CPU
@@ -12,9 +13,10 @@ PMIC every few seconds and has no .shutdown), the write cannot be done
 and the board is left to the watchdog, or stays on.
 
 Register rk808_power_off() for the prepare step as well, as before
-6.18.65. There the other CPUs still run, the lock is released and the
+7.3.7. There the other CPUs still run, the lock is released and the
 transfer may sleep; this is the path that switched the Pomera DM250 off
-in every test until 6.18.64. The write in the final step stays as a
+in every test until 7.3.5 (and 6.18.64; 6.18 carries the same fix as
+0037). The write in the final step stays as a
 fallback for boards where the prepare step cannot reach the PMIC (the
 Veyron case of the upstream change). The wait handler added by
 "Register a final power-off handler so that poweroff does not halt"

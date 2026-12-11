@@ -6,6 +6,8 @@ voltage, and log a line when the ramp waits.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index a0937d6ceeeb..164082cef8a7 100644
 --- a/drivers/power/supply/rk818_charger.c
 +++ b/drivers/power/supply/rk818_charger.c
 @@ -7,8 +7,8 @@
@@ -29,7 +31,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  #define RK818_RAMP_CC_MARGIN_UA		200000
  
  #define RK818_LED_MS			500
-@@ -271,6 +270,13 @@
+@@ -271,6 +270,13 @@ enum rk818_ramp_phase {
  	RK818_RAMP_CONFIRM,
  };
  
@@ -43,7 +45,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  enum rk818_led_state {
  	RK818_LED_OFF,
  	RK818_LED_GREEN,
-@@ -332,6 +338,7 @@
+@@ -332,6 +338,7 @@ struct rk818_charger {
  	int ramp_raised;	/* the step of that try, or 0 */
  	int ramp_fails;
  	bool ramp_hold;
@@ -51,7 +53,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	unsigned long ramp_hold_until;
  	int ramp_cap;		/* highest step after a drop, or -1 */
  	unsigned long ramp_cap_until;
-@@ -994,6 +1001,22 @@
+@@ -994,6 +1001,22 @@ static void rk818_ramp_reset(struct rk818_charger *ch)
  	ch->ramp_raised = 0;
  	ch->ramp_fails = 0;
  	ch->ramp_hold = false;
@@ -74,7 +76,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  }
  
  static int rk818_ramp_top(struct rk818_charger *ch)
-@@ -1051,22 +1074,22 @@
+@@ -1051,22 +1074,22 @@ static int rk818_sample_current(struct rk818_charger *ch, int *median,
  	return 0;
  }
  
@@ -91,11 +93,11 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 +	int ret;
  
  	ret = regmap_read(ch->regmap, RK818_SUP_STS_REG, &sup);
- 	if (ret)
- 		return ret;
--	ret = rk818_read_voltage(ch, &uv);
 -	if (ret)
 -		return ret;
+-	ret = rk818_read_voltage(ch, &uv);
+ 	if (ret)
+ 		return ret;
  
  	*demand = ua < 0 ||
  		  (FIELD_GET(RK818_SUP_STS_CHG_STS, sup) != RK818_CHG_TERM &&
@@ -103,7 +105,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  		   ua < ch->cc_ua - RK818_RAMP_CC_MARGIN_UA);
  	return 0;
  }
-@@ -1154,8 +1177,17 @@
+@@ -1154,8 +1177,17 @@ static void rk818_ramp_work(struct work_struct *work)
  		goto unlock;
  
  	if (want == RK818_RAMP_IDLE) {
@@ -122,7 +124,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  		ch->ramp_base_ua = cur;
  		ch->ramp_try = ch->ramp_ok + 1;
  		ch->ramp_phase = RK818_RAMP_SETTLE;
-@@ -1165,9 +1197,16 @@
+@@ -1165,9 +1197,16 @@ static void rk818_ramp_work(struct work_struct *work)
  		goto unlock;
  	}
  

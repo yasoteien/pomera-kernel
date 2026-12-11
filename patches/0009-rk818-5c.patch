@@ -5,9 +5,10 @@ Write the charger settings as well. The fuel gauge is still only read.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
-diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
---- a/drivers/power/supply/rk818_charger.c	2026-11-02 23:01:57.608569026 +0900
-+++ b/drivers/power/supply/rk818_charger.c	2026-11-02 23:02:32.611928381 +0900
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index c3eea003770f..6b520655067a 100644
+--- a/drivers/power/supply/rk818_charger.c
++++ b/drivers/power/supply/rk818_charger.c
 @@ -7,8 +7,8 @@
   * vendor kernel of that device, so that both kernels can be booted on
   * one machine without upsetting each other's state of charge.
@@ -44,7 +45,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  #define RK818_BAT_CUR_AVG_REGH		0xbc
  #define RK818_BAT_CUR_AVG_REGL		0xbd
  #define RK818_BAT_VOL_REGH		0xc4
-@@ -54,7 +69,12 @@
+@@ -54,7 +69,12 @@ static const struct {
  	u8 reg;
  	u8 mask;
  } rk818_writable[] = {
@@ -58,7 +59,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  };
  
  static int rk818_update(struct regmap *map, unsigned int reg,
-@@ -532,6 +552,53 @@
+@@ -532,6 +552,53 @@ static void rk818_monitor_work(struct work_struct *work)
  			   msecs_to_jiffies(RK818_MONITOR_MS));
  }
  
@@ -112,7 +113,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  /* Back to 450 mA on every plug event until the monitor has looked */
  static irqreturn_t rk818_plug_irq(int irq, void *data)
  {
-@@ -779,6 +846,10 @@
+@@ -779,6 +846,10 @@ static int rk818_charger_probe(struct platform_device *pdev)
  	if (ret)
  		return ret;
  
@@ -123,7 +124,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  	ch->ac = devm_power_supply_register(dev, &rk818_ac_desc, &cfg);
  	if (IS_ERR(ch->ac))
  		return dev_err_probe(dev, PTR_ERR(ch->ac), "failed to register AC supply\n");
-@@ -830,6 +901,11 @@
+@@ -830,6 +901,11 @@ static int rk818_charger_suspend(struct device *dev)
  static int rk818_charger_resume(struct device *dev)
  {
  	struct rk818_charger *ch = dev_get_drvdata(dev);

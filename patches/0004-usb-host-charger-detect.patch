@@ -10,6 +10,8 @@ result through the PHY's own extcon device.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
+diff --git a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
+index 7d8a533f24ae..b8f0fed622aa 100644
 --- a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
 +++ b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
 @@ -8,6 +8,7 @@
@@ -20,7 +22,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  #include <linux/extcon-provider.h>
  #include <linux/interrupt.h>
  #include <linux/io.h>
-@@ -203,6 +204,10 @@
+@@ -205,6 +206,10 @@ struct rockchip_usb2phy_cfg {
   * @event_nb: hold event notification callback.
   * @state: define OTG enumeration states before device reset.
   * @mode: the dr_mode of the controller.
@@ -31,7 +33,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
   */
  struct rockchip_usb2phy_port {
  	struct phy	*phy;
-@@ -222,6 +227,10 @@
+@@ -224,6 +229,10 @@ struct rockchip_usb2phy_port {
  	struct notifier_block	event_nb;
  	enum usb_otg_state	state;
  	enum usb_dr_mode	mode;
@@ -42,7 +44,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  };
  
  /**
-@@ -570,6 +579,377 @@
+@@ -586,6 +595,377 @@ static int rockchip_usb2phy_init(struct phy *phy)
  	return ret;
  }
  
@@ -109,7 +111,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 +{
 +	const struct rockchip_chg_det_reg *det = &rphy->phy_cfg->chg_det;
 +	const struct usb2phy_reg *sus = &rport->port_cfg->phy_sus;
-+	struct regmap *base = get_reg_base(rphy);
++	struct regmap *base = rphy->grf;
 +	int seq = atomic_read(&rport->host_chg_seq);
 +	unsigned int cable = 0, found = 0, sus_val = 0, mask;
 +	bool vbus, id, cp, dcp, dp;
@@ -420,7 +422,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  static int rockchip_usb2phy_power_on(struct phy *phy)
  {
  	struct rockchip_usb2phy_port *rport = phy_get_drvdata(phy);
-@@ -579,6 +959,9 @@
+@@ -594,6 +974,9 @@ static int rockchip_usb2phy_power_on(struct phy *phy)
  
  	dev_dbg(&rport->phy->dev, "port power on\n");
  
@@ -430,7 +432,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	if (!rport->suspended)
  		return 0;
  
-@@ -630,6 +1013,9 @@
+@@ -644,6 +1027,9 @@ static int rockchip_usb2phy_power_off(struct phy *phy)
  	rport->suspended = true;
  	clk_disable_unprepare(rphy->clk480m);
  
@@ -440,7 +442,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	return 0;
  }
  
-@@ -653,6 +1039,8 @@
+@@ -667,6 +1053,8 @@ static const struct phy_ops rockchip_usb2phy_ops = {
  	.exit		= rockchip_usb2phy_exit,
  	.power_on	= rockchip_usb2phy_power_on,
  	.power_off	= rockchip_usb2phy_power_off,
@@ -449,7 +451,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	.owner		= THIS_MODULE,
  };
  
-@@ -1302,6 +1690,11 @@
+@@ -1309,6 +1697,11 @@ static int rockchip_usb2phy_otg_port_init(struct rockchip_usb2phy *rphy,
  	mutex_init(&rport->mutex);
  
  	rport->mode = of_usb_get_dr_mode_by_phy(child_np, -1);
@@ -461,7 +463,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	if (rport->mode == USB_DR_MODE_HOST ||
  	    rport->mode == USB_DR_MODE_UNKNOWN) {
  		ret = 0;
-@@ -1486,6 +1879,16 @@
+@@ -1484,6 +1877,16 @@ static int rockchip_usb2phy_probe(struct platform_device *pdev)
  	}
  
  	provider = devm_of_phy_provider_register(dev, of_phy_simple_xlate);
@@ -478,7 +480,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  	if (rphy->irq > 0) {
  		ret = devm_request_threaded_irq(rphy->dev, rphy->irq, NULL,
-@@ -2307,6 +2710,7 @@
+@@ -2389,6 +2792,7 @@ static struct platform_driver rockchip_usb2phy_driver = {
  	.probe		= rockchip_usb2phy_probe,
  	.driver		= {
  		.name	= "rockchip-usb2phy",
@@ -486,9 +488,11 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  		.of_match_table = rockchip_usb2phy_dt_match,
  	},
  };
+diff --git a/drivers/usb/dwc2/core.h b/drivers/usb/dwc2/core.h
+index 767251aa1aa3..181727295505 100644
 --- a/drivers/usb/dwc2/core.h
 +++ b/drivers/usb/dwc2/core.h
-@@ -1133,6 +1133,10 @@
+@@ -1134,6 +1134,10 @@ struct dwc2_hsotg {
  #define DWC2_RESTORE_DCFG BIT(1)
  
  #if IS_ENABLED(CONFIG_USB_DWC2_HOST) || IS_ENABLED(CONFIG_USB_DWC2_DUAL_ROLE)
@@ -499,7 +503,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	union dwc2_hcd_internal_flags {
  		u32 d32;
  		struct {
-@@ -1532,6 +1536,7 @@
+@@ -1533,6 +1537,7 @@ static inline void dwc2_hcd_connect(struct dwc2_hsotg *hsotg) {}
  static inline void dwc2_hcd_disconnect(struct dwc2_hsotg *hsotg, bool force) {}
  static inline void dwc2_hcd_start(struct dwc2_hsotg *hsotg) {}
  static inline void dwc2_hcd_remove(struct dwc2_hsotg *hsotg) {}
@@ -507,16 +511,8 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  static inline int dwc2_core_init(struct dwc2_hsotg *hsotg, bool initial_setup)
  { return 0; }
  static inline int dwc2_port_suspend(struct dwc2_hsotg *hsotg, u16 windex)
---- a/drivers/usb/dwc2/hcd.h
-+++ b/drivers/usb/dwc2/hcd.h
-@@ -524,6 +524,7 @@
- 
- int dwc2_hcd_init(struct dwc2_hsotg *hsotg);
- void dwc2_hcd_remove(struct dwc2_hsotg *hsotg);
-+void dwc2_charger_detection_stop(struct dwc2_hsotg *hsotg);
- 
- /* Transaction Execution Functions */
- enum dwc2_transaction_type dwc2_hcd_select_transactions(
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+index cd0dc876b421..d0f0ec43475b 100644
 --- a/drivers/usb/dwc2/hcd.c
 +++ b/drivers/usb/dwc2/hcd.c
 @@ -19,6 +19,8 @@
@@ -528,7 +524,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  #include <linux/usb/hcd.h>
  #include <linux/usb/ch11.h>
-@@ -1561,6 +1563,105 @@
+@@ -1561,6 +1563,105 @@ static int dwc2_hc_continue_transfer(struct dwc2_hsotg *hsotg,
   * =========================================================================
   */
  
@@ -634,7 +630,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  /*
   * Processes all the URBs in a single list of QHs. Completes them with
   * -ETIMEDOUT and frees the QTD.
-@@ -1727,6 +1828,7 @@
+@@ -1727,6 +1828,7 @@ void dwc2_hcd_connect(struct dwc2_hsotg *hsotg)
  
  	hsotg->flags.b.port_connect_status_change = 1;
  	hsotg->flags.b.port_connect_status = 1;
@@ -642,7 +638,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  }
  
  /**
-@@ -1745,6 +1847,7 @@
+@@ -1745,6 +1847,7 @@ void dwc2_hcd_disconnect(struct dwc2_hsotg *hsotg, bool force)
  	/* Set status flags for the hub driver */
  	hsotg->flags.b.port_connect_status_change = 1;
  	hsotg->flags.b.port_connect_status = 0;
@@ -650,7 +646,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  
  	/*
  	 * Shutdown any transfers in process by clearing the Tx FIFO Empty
-@@ -5110,6 +5213,8 @@
+@@ -5109,6 +5212,8 @@ int dwc2_hcd_init(struct dwc2_hsotg *hsotg)
  	int i, num_channels;
  	int retval;
  
@@ -659,7 +655,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	if (usb_disabled())
  		return -ENODEV;
  
-@@ -5337,6 +5442,15 @@
+@@ -5336,6 +5441,15 @@ int dwc2_hcd_init(struct dwc2_hsotg *hsotg)
  
  	dwc2_enable_global_interrupts(hsotg);
  
@@ -675,7 +671,7 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	return 0;
  
  error4:
-@@ -5377,6 +5491,8 @@
+@@ -5376,6 +5490,8 @@ void dwc2_hcd_remove(struct dwc2_hsotg *hsotg)
  		return;
  	}
  
@@ -684,9 +680,23 @@ Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
  	if (!IS_ERR_OR_NULL(hsotg->uphy))
  		otg_set_host(hsotg->uphy->otg, NULL);
  
+diff --git a/drivers/usb/dwc2/hcd.h b/drivers/usb/dwc2/hcd.h
+index b7254d94fdc3..f27b4c693918 100644
+--- a/drivers/usb/dwc2/hcd.h
++++ b/drivers/usb/dwc2/hcd.h
+@@ -524,6 +524,7 @@ static inline u8 dwc2_hcd_is_pipe_out(struct dwc2_hcd_pipe_info *pipe)
+ 
+ int dwc2_hcd_init(struct dwc2_hsotg *hsotg);
+ void dwc2_hcd_remove(struct dwc2_hsotg *hsotg);
++void dwc2_charger_detection_stop(struct dwc2_hsotg *hsotg);
+ 
+ /* Transaction Execution Functions */
+ enum dwc2_transaction_type dwc2_hcd_select_transactions(
+diff --git a/drivers/usb/dwc2/platform.c b/drivers/usb/dwc2/platform.c
+index ef0d73077034..78f912ae882b 100644
 --- a/drivers/usb/dwc2/platform.c
 +++ b/drivers/usb/dwc2/platform.c
-@@ -369,6 +369,9 @@
+@@ -369,6 +369,9 @@ static void dwc2_driver_shutdown(struct platform_device *dev)
  {
  	struct dwc2_hsotg *hsotg = platform_get_drvdata(dev);
  

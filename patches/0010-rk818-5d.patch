@@ -6,9 +6,10 @@ saved in the battery backed registers.
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
-diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
---- a/drivers/power/supply/rk818_charger.c	2026-11-02 23:02:32.611928381 +0900
-+++ b/drivers/power/supply/rk818_charger.c	2026-11-02 23:04:08.398175082 +0900
+diff --git a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_charger.c
+index 6b520655067a..14b366ff2e11 100644
+--- a/drivers/power/supply/rk818_charger.c
++++ b/drivers/power/supply/rk818_charger.c
 @@ -7,8 +7,8 @@
   * vendor kernel of that device, so that both kernels can be booted on
   * one machine without upsetting each other's state of charge.
@@ -67,7 +68,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  
  /*
   * The registers this stage may write and the bits in them. Every write
-@@ -75,6 +101,19 @@
+@@ -75,6 +101,19 @@ static const struct {
  	{ RK818_CHRG_CTRL_REG1, 0xff },
  	{ RK818_CHRG_CTRL_REG2, 0xff },
  	{ RK818_CHRG_CTRL_REG3, 0xff },
@@ -87,7 +88,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  };
  
  static int rk818_update(struct regmap *map, unsigned int reg,
-@@ -92,7 +131,20 @@
+@@ -92,7 +131,20 @@ static int rk818_update(struct regmap *map, unsigned int reg,
  	return -EPERM;
  }
  
@@ -109,7 +110,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  #define regmap_write(...)		RK818_NO_WRITE()
  #define regmap_write_async(...)		RK818_NO_WRITE()
  #define regmap_raw_write(...)		RK818_NO_WRITE()
-@@ -149,6 +201,12 @@
+@@ -149,6 +201,12 @@ struct rk818_charger {
  	int input_ua;
  	int hotdie_mc;
  	bool fcc_warned;
@@ -122,7 +123,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  };
  
  static int rk818_plugged(struct rk818_charger *ch, bool *plugged)
-@@ -288,6 +346,195 @@
+@@ -288,6 +346,195 @@ static int rk818_voltage_capacity(struct rk818_charger *ch, int uv)
  	return clamp(cap, 0, 100);
  }
  
@@ -318,7 +319,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  static int rk818_bat_status(struct rk818_charger *ch, int *status)
  {
  	unsigned int sup;
-@@ -544,6 +791,14 @@
+@@ -544,6 +791,14 @@ static void rk818_monitor_work(struct work_struct *work)
  	if (ret)
  		dev_err_ratelimited(ch->dev, "input current update failed: %d\n", ret);
  
@@ -333,7 +334,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  	power_supply_changed(ch->bat);
  	power_supply_changed(ch->ac);
  	power_supply_changed(ch->usb);
-@@ -826,6 +1081,13 @@
+@@ -826,6 +1081,13 @@ static int rk818_charger_probe(struct platform_device *pdev)
  	ret = devm_mutex_init(dev, &ch->lock);
  	if (ret)
  		return ret;
@@ -347,7 +348,7 @@ diff -ruN a/drivers/power/supply/rk818_charger.c b/drivers/power/supply/rk818_ch
  
  	ret = rk818_read_calibration(ch);
  	if (ret)
-@@ -850,6 +1112,16 @@
+@@ -850,6 +1112,16 @@ static int rk818_charger_probe(struct platform_device *pdev)
  	if (ret)
  		return dev_err_probe(dev, ret, "failed to initialize charger\n");
  
