@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+# ログインの時に本人の権限で 1 回だけ、Mozc の割り当てに Ctrl+Space の入・切を足す（IMAGE_PLAN #27・案 A2）。
+# 割り当てが既定（MS-IME）のままの時だけ書く。済んだら印を置き、2 回目からは何もしない。
+[ "$(id -u)" -ge 1000 ] || exit 0
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] && [ -w "$HOME" ] || exit 0
+S="$HOME/.local/state/pomera-image-fixes"
+[ -e "$S/mozc-ctrlspace.done" ] && exit 0
+M="$HOME/.config/mozc"
+mkdir -p "$M" "$S" 2>/dev/null || exit 0
+chmod 700 "$M" 2>/dev/null
+before=$(cksum "$M/config1.db" 2>/dev/null)
+[ -e "$M/config1.db" ] && [ ! -e "$M/config1.db.before-ctrlspace" ] && cp -p "$M/config1.db" "$M/config1.db.before-ctrlspace"
+python3 -I /usr/share/pomera-image-fixes/make_config.py --only-default \
+	/usr/share/pomera-image-fixes/ms-ime-2.29.tsv "$M/config1.db" >/dev/null 2>&1 || exit 0
+chmod 600 "$M/config1.db" 2>/dev/null
+[ "$(cksum "$M/config1.db" 2>/dev/null)" != "$before" ] && pkill -u "$(id -u)" -x mozc_server 2>/dev/null
+: > "$S/mozc-ctrlspace.done"
+exit 0

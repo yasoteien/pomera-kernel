@@ -131,6 +131,7 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 | `dts/` | device tree: the DTS of the image (`rk3128-pomera-dm250-image.dts`), the scripts that fix it (`mk_leds.sh`, `mk_panel.sh`) and the script that builds the RSCE for the SD card (`mk_rsce.sh`) |
 | `uboot/` | source of the U-Boot on the SD card (patches for mainline U-Boot v2026.07, build script, sha256 of the result) |
 | `apt/` | public key of the apt signature |
+| `image-fixes/` | source of the fix package (`pomera-image-fixes`) for the 2026.11.23 and 2026.11.28 SD card images |
 | `pomera-kernel-setup.sh` | script that adds the key and the apt source and installs, without FDTP |
 | `CHANGELOG.en.md` | changes by release |
 
@@ -148,5 +149,6 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 - Scripts and tools (`scripts/`, `deb/`, the scripts in `dts/`): GPL-2.0-or-later.
 - Device tree (the DTS in `dts/`): GPL-2.0-or-later (as mainline `rk3128.dtsi`).
 - U-Boot and its patches (`uboot/`): GPL-2.0+ (as mainline U-Boot); origins in `uboot/README.md`.
+- Fix package (`image-fixes/`): GPL-2.0-or-later, except `ms-ime-2.29.tsv` copied from Mozc (BSD-3-Clause). See `image-fixes/copyright`.
 
 Source: https://github.com/yasoteien/pomera-kernel ; apt repository: https://yasoteien.github.io/pomera-kernel-apt/.

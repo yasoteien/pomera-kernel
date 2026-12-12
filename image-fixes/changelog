@@ -1,0 +1,7 @@
+pomera-image-fixes (2026.12.12) unstable; urgency=low
+
+  * 最初の版。X の ibus（GTK の部品と im-config）、ibus で jp106 の配列を保つ、
+    コンソールの半角/全角、Mozc の Ctrl+Space（新しい利用者は skel、今の利用者は
+    次のログインで 1 回だけ自動。割り当てが既定の時だけ）、upower、利用者の ping、usbmuxd。
+
+ -- yasoteien <263659156+yasoteien@users.noreply.github.com>  Sat, 12 Dec 2026 09:00:00 +0900

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+# コンソールのキーの割り当ての足し（pomera-console-keys.service が console-setup の後に loadkeys で当てる）。
+# DM250 の半角/全角はキーコード 41（KEY_GRAVE）で届き、jp106 の配列では何も出さない。
+# Ctrl+Space と同じ NUL を出して、fbterm の中の uim-fep（Mozc）の入・切に使う（IMAGE_PLAN #26）。
+keycode 41 = nul

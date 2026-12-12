@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+[Unit]
+Description=Pomera console key additions (Hankaku/Zenkaku as Ctrl+Space)
+After=console-setup.service keyboard-setup.service
+ConditionPathExists=/etc/pomera/console-keys.map
+# 入れ物（systemd-nspawn など）にはコンソールが無い
+ConditionVirtualization=!container
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/loadkeys /etc/pomera/console-keys.map
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+# 自分の Mozc で、Ctrl+Space でも日本語入力の入・切ができるようにする（半角/全角と同じ動き）。
+# 利用者が自分で流す（sudo は要らない）。今の設定は ~/.config/mozc/config1.db.before-ctrlspace に控える。
+set -e
+M="$HOME/.config/mozc"
+mkdir -p "$M"; chmod 700 "$M"
+[ -e "$M/config1.db" ] && [ ! -e "$M/config1.db.before-ctrlspace" ] && cp -p "$M/config1.db" "$M/config1.db.before-ctrlspace"
+python3 -I /usr/share/pomera-image-fixes/make_config.py /usr/share/pomera-image-fixes/ms-ime-2.29.tsv "$M/config1.db"
+chmod 600 "$M/config1.db"
+pkill -u "$(id -u)" -x mozc_server 2>/dev/null || true
+echo "Ctrl+Space でも日本語入力が切り替わるようにしました。X は startx し直す、fbterm は入り直すと効きます。"

@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+set -e
+if [ "$1" = configure ]; then
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload || true
+		systemctl enable pomera-console-keys.service || true
+		systemctl start pomera-console-keys.service || true
+		systemctl try-restart upower.service || true
+	else
+		systemctl enable pomera-console-keys.service || true
+	fi
+	command -v dconf >/dev/null && dconf update || true
+	command -v glib-compile-schemas >/dev/null && glib-compile-schemas /usr/share/glib-2.0/schemas || true
+fi
+exit 0

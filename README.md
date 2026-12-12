@@ -131,6 +131,7 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 | `dts/` | デバイスツリー。イメージの DTS（`rk3128-pomera-dm250-image.dts`）と、それを直す台本（`mk_leds.sh`・`mk_panel.sh`）、SD カードの RSCE を組む台本（`mk_rsce.sh`） |
 | `uboot/` | SD カードの U-Boot のソース（U-Boot v2026.07（公式） に当てるパッチ・組む台本・組んだ物の sha256） |
 | `apt/` | apt の署名の公開鍵 |
+| `image-fixes/` | 2026.11.23・2026.11.28 版 SD イメージ向け修正パッケージ（`pomera-image-fixes`）のソース |
 | `pomera-kernel-setup.sh` | FDTP なしで、鍵と apt の置き場を足して入れる台本 |
 | `CHANGELOG.md` | 版ごとの変更 |
 
@@ -148,6 +149,7 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 - 台本と道具（`scripts/`・`deb/`・`dts/` の台本）: GPL-2.0-or-later。
 - デバイスツリー（`dts/` の DTS）: GPL-2.0-or-later（Linux の `rk3128.dtsi` に合わせた）。
 - U-Boot とパッチ（`uboot/`）: GPL-2.0+（U-Boot のまま）。出どころは `uboot/README.md`。
+- 修正パッケージ `pomera-image-fixes`（`image-fixes/`）: GPL-2.0-or-later。ただし Mozc からコピーした `ms-ime-2.29.tsv` は BSD-3-Clause。詳細は `image-fixes/copyright` を見てください。
 
 ソースは https://github.com/yasoteien/pomera-kernel 、apt の置き場は https://yasoteien.github.io/pomera-kernel-apt/ です。
 

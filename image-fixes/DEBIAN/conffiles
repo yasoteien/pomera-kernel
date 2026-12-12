@@ -1,0 +1,7 @@
+/etc/pomera/console-keys.map
+/etc/systemd/system/pomera-console-keys.service
+/etc/systemd/system/upower.service.d/pomera-no-userns.conf
+/etc/dconf/db/ibus.d/90-pomera-keyboard
+/etc/skel/.config/mozc/config1.db
+/etc/profile.d/pomera-mozc-ctrlspace.sh
+/etc/xdg/autostart/pomera-mozc-ctrlspace.desktop

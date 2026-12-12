@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+# ibus で Mozc に切り替えても、X のキー配列（jp106）をそのまま使う（IMAGE_PLAN #27）。
+[org.freedesktop.ibus.general]
+use-system-keyboard-layout=true

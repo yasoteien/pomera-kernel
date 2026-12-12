@@ -1,0 +1,19 @@
+Package: pomera-image-fixes
+Version: @VERSION@
+Architecture: all
+Maintainer: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Section: misc
+Priority: optional
+Depends: ibus-gtk3, im-config, linux-sysctl-defaults, usbmuxd, kbd, dconf-cli, python3
+Homepage: https://github.com/yasoteien/pomera-kernel
+Description: Fixes for the Pomera DM250 SD image (input, power, network)
+ Fixes found on the real device for the Pomera DM250 Debian 13 SD image
+ (v2026.11.23 and later):
+  - X: start ibus with the GTK module (Japanese input with Mozc), keep the
+    jp106 layout when switching to Mozc.
+  - Console: the Hankaku/Zenkaku key toggles Japanese input in fbterm
+    (same as Ctrl+Space).
+  - upower starts (the kernel has no user namespaces).
+  - ping works for normal users; iPhone USB tethering (usbmuxd).
+ Ctrl+Space is added to your own Mozc keymap once at your next login, only
+ if you still use the default (MS-IME) keymap.

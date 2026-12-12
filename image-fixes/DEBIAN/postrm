@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+set -e
+case "$1" in
+remove|purge)
+	if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+	rm -f /etc/systemd/system/multi-user.target.wants/pomera-console-keys.service
+	command -v dconf >/dev/null && dconf update || true
+	command -v glib-compile-schemas >/dev/null && glib-compile-schemas /usr/share/glib-2.0/schemas || true
+	;;
+esac
+exit 0

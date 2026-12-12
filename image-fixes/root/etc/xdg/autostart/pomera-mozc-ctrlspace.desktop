@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+# X のログインの時に 1 回だけ、Mozc の Ctrl+Space の入・切を足す（pomera-image-fixes）
+[Desktop Entry]
+Type=Application
+Name=Pomera: Mozc Ctrl+Space
+Exec=/usr/libexec/pomera-image-fixes/mozc-ctrlspace-once
+NoDisplay=true
+X-GNOME-Autostart-Phase=Initialization
