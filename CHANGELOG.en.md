@@ -4,6 +4,15 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.12.1] - 2026-12-12
+
+Upgrade with `sudo apt update && sudo apt upgrade`. Coming from 2026.12.12, the kernel is the same, so there is no trial boot.
+
+### Fixed
+
+- `pomera-kernel-tools` 0.11: on the SD images we distribute (2026.11.23 to 2026.12.12), pressing the Muhenkan key alone typed nothing. The key mapping (`/etc/keyd/pomera.conf`) is rewritten so that Muhenkan alone types Muhenkan, and Muhenkan with other keys still gives PageUp, Home and so on. If you have changed that setting yourself, it is left alone.
+- The kernel (`pomera-kernel-7.3.8-wk20261211`) and U-Boot (`dm250.8`) are the same as before.
+
 ## [2026.12.12] - 2026-12-12
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy. If it does not boot properly, it goes back to the previous release (6.18) by itself.

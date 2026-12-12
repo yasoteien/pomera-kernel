@@ -138,6 +138,17 @@ if [ "$1" = configure ]; then
 		udevadm control --reload-rules >/dev/null 2>&1 || true
 		udevadm trigger --action=add --subsystem-match=usb --attr-match=bDeviceClass=09 >/dev/null 2>&1 || true
 	fi
+	# 0.11: 自前の SD イメージ（2026.11.23〜2026.12.12）の keyd で、無変換を単独で押した時も無変換を送る
+	# （日本語入力で使えるように。普段の SD と同じ overload）。行が既定のまま（layer）の時だけ書き換え、
+	# 利用者が変えた設定と、ほかのイメージ（このファイルが無い）には触らない。
+	k=/etc/keyd/pomera.conf
+	if [ -f "$k" ] && grep -qx 'muhenkan = layer(pomera_nav)' "$k"; then
+		sed -i 's/^muhenkan = layer(pomera_nav)$/muhenkan = overload(pomera_nav, muhenkan)/' "$k"
+		echo "pomera-kernel-tools: $k の無変換を、単独で押した時も無変換を送る形にした" >&2
+		if [ -d /run/systemd/system ]; then
+			deb-systemd-invoke try-restart keyd.service >/dev/null 2>&1 || true
+		fi
+	fi
 fi
 exit 0
 EOF
@@ -173,6 +184,10 @@ else
 fi
 
 # 2. pomera-kernel-<版>
+# このカーネルが要る tools の下限は、版の系列で決める（週ごとの tools の版に連動させない。tools だけを上げた
+# 出し直しでも、公開済みのカーネルの .deb を公開の木から同じ物に組み直せるように。2026-12-12）。
+# 7.3 の版の名前を扱えるのは tools 0.10 から。6.18 は今までどおり、その週の tools の版。
+case $V in 7.3.*) KTMIN=0.10 ;; *) KTMIN=$TV ;; esac
 I=work/image; P=pomera-kernel-$V
 install -d "$I/usr/lib/pomera-kernel/$V"
 # Debian 13 は /lib が /usr/lib への symlink（/usr の統合）。モジュールは /usr/lib/modules に置く
@@ -211,7 +226,7 @@ Version: $PV
 Architecture: armhf
 Maintainer: $MAINT
 Installed-Size: $(size "$I")
-Depends: pomera-kernel-tools (>= $TV), kmod
+Depends: pomera-kernel-tools (>= $KTMIN), kmod
 Section: kernel
 Priority: optional
 Homepage: https://github.com/yasoteien
