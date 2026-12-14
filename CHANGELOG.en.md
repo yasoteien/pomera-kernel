@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.15] - 2026-12-15
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
+
+### Changed
+
+- Follow Linux 7.3 from 7.3.8 to 7.3.9 (`pomera-kernel-7.3.9-wk20261215`). Includes fixes to USB (dwc2), Bluetooth (RFCOMM, SMP, hci_sync), TCP, IPv6 and netfilter, ext4, memory management and io_uring.
+- `pomera-kernel-tools` 0.12: the source line in the bundled `copyright` file now points to Linux 7.3. It works the same as 0.11.
+- The DM250 patches (0001 to 0039) and U-Boot (`dm250.8`) are the same as before.
+
 ## [2026.12.12.1] - 2026-12-12
 
 Upgrade with `sudo apt update && sudo apt upgrade`. Coming from 2026.12.12, the kernel is the same, so there is no trial boot.

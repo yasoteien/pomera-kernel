@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Linux (Pomera DM250)
 Upstream-Contact: yasoteien <263659156+yasoteien@users.noreply.github.com>
-Source: https://cdn.kernel.org/pub/linux/kernel/v6.x/ (6.18 longterm) with the DM250 patches (kernel/stable/patches)
+Source: https://cdn.kernel.org/pub/linux/kernel/v7.x/ (Linux 7.3) with the DM250 patches (patches/ in https://github.com/yasoteien/pomera-kernel)
 
 Files: *
 Copyright: 1991-2026 Linus Torvalds and the Linux kernel contributors

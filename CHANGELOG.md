@@ -4,6 +4,16 @@
 
 **試験版です。無保証で、使うのは自己責任です。** キングジム、および ichinomoto 氏が ekesete.net（https://www.ekesete.net/log/?p=9565）で公開されている DM250 用 Debian 13 イメージ（以下「イメージ」）とは関係のない、非公式の物です。入れる前に SD カードの写しを取ってください（README の「免責」）。
 
+## [2026.12.15] - 2026-12-15
+
+上げ方: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。次の起動で新しい版を 1 回だけ試し、正常なら確定します。
+
+### 変更
+
+- Linux 7.3 の 7.3.8 → 7.3.9 に追従（`pomera-kernel-7.3.9-wk20261215`）。USB（dwc2）、Bluetooth（RFCOMM・SMP・hci_sync）、ネットワーク（TCP・IPv6・netfilter）、ext4、メモリ管理、io_uring の修正が含まれます。
+- `pomera-kernel-tools` 0.12: 同梱の `copyright` ファイルにあるソースの入手先の記載を、Linux 7.3 のものに更新しました。動作は 0.11 と同じです。
+- DM250 用のパッチ（0001〜0039）と U-Boot（`dm250.8`）は前の版から変更ありません。
+
 ## [2026.12.12.1] - 2026-12-12
 
 上げ方: `sudo apt update && sudo apt upgrade`。2026.12.12 からの更新ではカーネルが同じなので、試し起動は行われません。
