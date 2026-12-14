@@ -36,7 +36,7 @@ SLOT_N=(0 A B)
 TBL=(26 27)       # 表の 2 か所（MiB）
 P1_MIN=64         # MiB。表を使う書き方では、p1 がここより後で始まる事
 OPEN_TIMEOUT=240
-HEALTH_WAIT=90
+CONFIRM_MARGIN=45  # 秒。確定の書き込みを watchdog（OPEN_TIMEOUT、起動から数える）の期限のこれだけ手前で終える
 
 log() { echo "pomera-kernel: $*" >&2; logger -t pomera-kernel -- "$*" 2>/dev/null || true; }
 die() { log "$*"; exit 1; }
@@ -657,9 +657,17 @@ confirm)
 	[ "$(uname -r)" = "$V" ] || die "試しの版 $V と動いている版 $(uname -r) が違う。確定しない"
 	# 正常の条件（2026-11-04 のユーザーの決定）: systemd が running になる（degraded・失敗なら確定しない）。確定までの起動は 1 回
 	st=
-	for _ in $(seq "$HEALTH_WAIT"); do
+	# 0.13: 待ちを決め打ちの秒数（0.12 までは 90 秒）にせず、watchdog の期限の手前まで待つ（遅い SD でも、起動が終わってから確定する）
+	up=$(cut -d. -f1 /proc/uptime); wait_s=$((OPEN_TIMEOUT - CONFIRM_MARGIN - up)); [ "$wait_s" -gt 0 ] || wait_s=1
+	for _ in $(seq "$wait_s"); do
 		st=$(systemctl is-system-running 2>/dev/null || true)
 		case $st in running) break ;; degraded|maintenance|stopping) break ;; esac
+		# 0.13: 起動が遅いと（2026-12-15 の普段の SD で 62 秒）、timer（OnBootSec=60）がこの仕事を起動の流れの中で始め、
+		# この仕事が終わるまで starting のままになる。残っている仕事がこの確定だけで、失敗した単位が無ければ running と同じに見る
+		if [ "$st" = starting ] && [ -z "$(systemctl --failed --no-legend --plain 2>/dev/null)" ] &&
+			[ -z "$(systemctl list-jobs --no-legend --plain 2>/dev/null | grep -v ' pomera-kernel-confirm\.service ')" ]; then
+			st=running; log "起動の流れに残っている仕事は確定だけ（失敗した単位なし）。running と同じに見る"; break
+		fi
 		sleep 1
 	done
 	[ "$st" = running ] || die "試しの起動が正常でない（systemctl is-system-running = $st）。確定しない（watchdog で今の組に戻る）"

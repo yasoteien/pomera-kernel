@@ -149,6 +149,17 @@ if [ "$1" = configure ]; then
 			deb-systemd-invoke try-restart keyd.service >/dev/null 2>&1 || true
 		fi
 	fi
+	# 0.13: 0.12 までは、起動が 60 秒を越えると確定が自分を待って止まり、試しが「失敗」と記録された（2026-12-15）。
+	# 0.13 より前から上がる時だけ 1 回、入っている一番新しい版が失敗の印付きで、今動いている版と違えば、印を消して試し直す
+	if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.13 && [ -d /proc/device-tree ]; then
+		v=$(ls -1 /usr/lib/pomera-kernel 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-' | sort -V | tail -n 1)
+		if [ -n "$v" ] && [ -f "/var/lib/pomera-kernel/failed-$v" ] && [ "$v" != "$(uname -r)" ]; then
+			rm -f "/var/lib/pomera-kernel/failed-$v"
+			if pomera-kernel stage "$v"; then
+				echo "pomera-kernel-tools: 前に確定しなかった $v を、次の起動でもう 1 回試す" >&2
+			fi
+		fi
+	fi
 fi
 exit 0
 EOF

@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.15.1] - 2026-12-15
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). If 2026.12.15 did not move you to 7.3.9 and you are back on 7.3.8, this update tries 7.3.9 again on the next boot.
+
+### Fixed
+
+- `pomera-kernel-tools` 0.13: where the trial boot takes 60 seconds or more, a new kernel that booted fine was not confirmed and the previous one came back. While the confirmation waited for the boot to finish, the confirmation itself kept the boot from finishing. It now confirms once nothing but the confirmation is left in the boot, and waits up to just before the watchdog deadline.
+- If this kept you from 7.3.9, upgrading to 0.13 tries 7.3.9 again on the next boot.
+- The kernel (`pomera-kernel-7.3.9-wk20261215`) and U-Boot (`dm250.8`) are the same as before.
+
 ## [2026.12.15] - 2026-12-15
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
