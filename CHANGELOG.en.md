@@ -14,6 +14,10 @@ Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-up
 - The DM250 patches 0006 and 0030 (watchdog) were updated for the dw_wdt change in Linux 7.3.10. Their behavior is unchanged.
 - The other patches, U-Boot (`dm250.8`) and `pomera-kernel-tools` (0.13) are the same as before.
 
+### Known Issues
+
+- When upgrading the DM250 from 7.3.9, the upgrade may hang while the kernel package is being unpacked, because the SD card stops responding. This happened once each on two units. Unpacking normally takes about 2 minutes. If the upgrade stalls for more than 10 minutes, or the device stops responding to the keyboard, force a power-off, power it on again, run `sudo dpkg --configure -a`, and then run `sudo apt upgrade` again. Both units completed the upgrade this way. The cause is under investigation.
+
 ## [2026.12.15.1] - 2026-12-15
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). If 2026.12.15 did not move you to 7.3.9 and you are back on 7.3.8, this update tries 7.3.9 again on the next boot.
