@@ -1,13 +1,17 @@
 From: yasoteien <263659156+yasoteien@users.noreply.github.com>
-Subject: [PATCH] watchdog: dw_wdt: Keep the ping worker away from gated clocks in suspend
+Subject: [PATCH] watchdog: dw_wdt: Add keep_in_sleep for debugging the suspend path
 
-The clocks are gated in suspend, but the core's ping worker still runs
-in s2idle. Keep it away from the registers until resume.
+Add a debug parameter, keep_in_sleep, that leaves a running watchdog
+counting, unpinged, across suspend, so that a hang in sleep resets the
+system. The core ping worker itself is kept away from the gated clocks
+by watchdog_stop_ping_on_suspend(), which the driver calls from probe
+since 7.3.10 (upstream commit 050604ae00f1; a later patch of this series
+replaces that call).
 
 Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
 ---
 diff --git a/drivers/watchdog/dw_wdt.c b/drivers/watchdog/dw_wdt.c
-index 39031445d754..a635214287c9 100644
+index 869cff2000e6..44a286964323 100644
 --- a/drivers/watchdog/dw_wdt.c
 +++ b/drivers/watchdog/dw_wdt.c
 @@ -68,6 +68,10 @@ module_param(nowayout, bool, 0);
@@ -50,26 +54,14 @@ index 39031445d754..a635214287c9 100644
  	struct dw_wdt *dw_wdt = dev_get_drvdata(dev);
 -	int err = clk_prepare_enable(dw_wdt->clk);
 +	int err;
- 
++
 +	if (dw_wdt->kept) {
 +		dw_wdt->kept = false;
 +		dw_wdt_ping(&dw_wdt->wdd);
 +		return 0;
 +	}
-+
+ 
 +	err = clk_prepare_enable(dw_wdt->clk);
  	if (err)
  		return err;
  
-@@ -652,6 +672,11 @@ static int dw_wdt_drv_probe(struct platform_device *pdev)
- 
- 	watchdog_set_restart_priority(wdd, 128);
- 	watchdog_stop_on_reboot(wdd);
-+	/*
-+	 * The clocks are gated in suspend, so keep the core's ping worker,
-+	 * which still runs in s2idle, away from the registers until resume.
-+	 */
-+	watchdog_stop_ping_on_suspend(wdd);
- 
- 	ret = watchdog_register_device(wdd);
- 	if (ret)

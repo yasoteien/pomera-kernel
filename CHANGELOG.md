@@ -4,6 +4,16 @@
 
 **試験版です。無保証で、使うのは自己責任です。** キングジム、および ichinomoto 氏が ekesete.net（https://www.ekesete.net/log/?p=9565）で公開されている DM250 用 Debian 13 イメージ（以下「イメージ」）とは関係のない、非公式の物です。入れる前に SD カードの写しを取ってください（README の「免責」）。
 
+## [2026.12.20] - 2026-12-20
+
+更新方法: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。次回起動時に新しいバージョンを 1 回だけ試し、正常に起動すれば確定します。
+
+### 変更
+
+- Linux 7.3 の 7.3.9 → 7.3.10 に追従（`pomera-kernel-7.3.10-wk20261220`）。Bluetooth（hci_serdev・L2CAP・SMP）、SD カード（dw_mmc・mmc core）、Wi-Fi（brcmfmac）、ネットワーク（TCP・IPv6・UDP）、ext4、電源管理の修正が含まれます。
+- DM250 用のパッチ 0006・0030（watchdog）を、Linux 7.3.10 の dw_wdt の変更に合わせて修正しました。動作に変更はありません。
+- ほかのパッチ、U-Boot（`dm250.8`）、`pomera-kernel-tools`（`0.13`）は前のバージョンから変更ありません。
+
 ## [2026.12.15.1] - 2026-12-15
 
 上げ方: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。2026.12.15 で 7.3.9 に上がらず 7.3.8 に戻っていた場合は、この更新で次の起動の時に 7.3.9 をもう一度試します。

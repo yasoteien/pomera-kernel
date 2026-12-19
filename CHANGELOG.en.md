@@ -4,6 +4,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.20] - 2026-12-20
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
+
+### Changed
+
+- Follow Linux 7.3 from 7.3.9 to 7.3.10 (`pomera-kernel-7.3.10-wk20261220`). Includes fixes to Bluetooth (hci_serdev, L2CAP, SMP), the SD card (dw_mmc, mmc core), Wi-Fi (brcmfmac), TCP, IPv6 and UDP, ext4 and power management.
+- The DM250 patches 0006 and 0030 (watchdog) were updated for the dw_wdt change in Linux 7.3.10. Their behavior is unchanged.
+- The other patches, U-Boot (`dm250.8`) and `pomera-kernel-tools` (0.13) are the same as before.
+
 ## [2026.12.15.1] - 2026-12-15
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). If 2026.12.15 did not move you to 7.3.9 and you are back on 7.3.8, this update tries 7.3.9 again on the next boot.
