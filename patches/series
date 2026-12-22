@@ -37,3 +37,7 @@
 0037-rk8xx-poweroff-prepare-too.patch
 0038-rockchip-lvds-keep-panel.patch
 0039-rk818-system-dfl-wq.patch
+0040-mmc-dw_mmc-read-timeout-by-length.patch
+0041-mmc-dw_mmc-drain-stale-dma-requests.patch
+0042-mmc-dw_mmc-fail-read-on-fifo-underrun.patch
+0043-dmaengine-pl330-bound-until.patch

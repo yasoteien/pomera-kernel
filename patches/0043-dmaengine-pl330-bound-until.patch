@@ -1,0 +1,50 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] dmaengine: pl330: Bound the wait for a thread state
+
+UNTIL() spins without a limit, with interrupts off and the DMAC lock
+held. A thread that does not reach the state stops the whole system
+without a message. Give up after 100 ms and report it.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/dma/pl330.c b/drivers/dma/pl330.c
+index 17264a05d20d..edf2d5255b6d 100644
+--- a/drivers/dma/pl330.c
++++ b/drivers/dma/pl330.c
+@@ -249,7 +249,10 @@ enum pl330_byteswap {
+ #define MCODE_BUFF_PER_REQ	256
+ 
+ /* Use this _only_ to wait on transient states */
+-#define UNTIL(t, s)	while (!(_state(t) & (s))) cpu_relax();
++#define UNTIL(t, s)	_until(t, s);
++
++struct pl330_thread;
++static void _until(struct pl330_thread *thrd, u32 states);
+ 
+ #ifdef PL330_DEBUG_MCGEN
+ static unsigned cmd_line;
+@@ -972,6 +975,24 @@ static inline u32 _state(struct pl330_thread *thrd)
+ 	}
+ }
+ 
++/*
++ * This runs with interrupts off and the DMAC lock held. A thread that never
++ * reaches the state must not take the whole system down with it.
++ */
++static void _until(struct pl330_thread *thrd, u32 states)
++{
++	unsigned int us;
++
++	for (us = 0; us < 100 * USEC_PER_MSEC; us++) {
++		if (_state(thrd) & states)
++			return;
++		udelay(1);
++	}
++	dev_err_ratelimited(thrd->dmac->ddma.dev,
++			    "thread %d stuck in state 0x%x, waited for 0x%x\n",
++			    thrd->id, _state(thrd), states);
++}
++
+ static void _stop(struct pl330_thread *thrd)
+ {
+ 	void __iomem *regs = thrd->dmac->base;

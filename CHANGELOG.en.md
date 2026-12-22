@@ -4,6 +4,33 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.22] - 2026-12-22
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
+
+**This release fixes a bug in the Linux kernel that can silently corrupt data read from the SD card. All users should upgrade.**
+
+### Fixed
+
+- Reading about 2 MB or more from the SD card in one request could be taken for a timeout while it was still running, and the retry could then leave corrupted data in memory. No error was shown or logged, and once it had happened, later reads could be corrupted too. This was reproduced on a DM250 with 2026.12.20 (Linux 7.3.10); the code involved is also in earlier releases. The original data on the card is not damaged, but a program that uses the corrupted data may stop, or may save it to another file.
+  - The cause is in the Linux kernel itself, not in the DM250 patches: the SD card driver (`dw_mmc`) sets its read timeout without considering how much data is being transferred. We confirmed on a DM250 that the result changes with and without the fix.
+  - After an aborted transfer, requests left in the DMA controller (PL330) are not discarded, so the retried data ends up shifted. On the DM250's SoC (RK3128) this combines with the fact that the instruction that clears such requests cannot be used.
+  - As of 22 December 2026, the Linux 7.4 source code still contains the same logic (checked by reading the source; not tested on a device).
+  - The read timeout now allows for the size of the transfer (patch 0040).
+  - Stale requests left in the DMA controller after an aborted transfer are now removed (patch 0041).
+  - Shifted data is now detected, and the read is retried instead of handing out wrong data (patch 0042).
+- Read and write errors of the SD card are now logged by the kernel (patch 0042). Check with `sudo dmesg | grep "data error"`.
+- The wait for the DMA controller to stop had no limit and could have hung the whole system. It now gives up after 0.1 seconds and logs a message (patch 0043).
+
+### Changed
+
+- Linux stays at 7.3.10 (`pomera-kernel-7.3.10-wk20261222`). The other patches, U-Boot (`dm250.8`) and `pomera-kernel-tools` (0.13) are the same as before.
+
+### Known Issues
+
+- The DM250 could stop responding while a lot of data is being written to the SD card, for example while a kernel package is being unpacked. This has been seen three times. It may have happened because the kernel or a program used data corrupted by the bug fixed in this release. With the fixes applied (including development builds), load tests totalling about two and a half hours ran without the device ever becoming unresponsive. It is not yet confirmed that this was the cause, so we will keep running this release in everyday use and watch for a recurrence.
+- The problem above can still occur at least until you reboot into this release, including during this upgrade. If an upgrade stalls for more than 10 minutes, or the device stops responding to the keyboard, force a power-off, power it on again, run `sudo dpkg --configure -a`, and then run `sudo apt upgrade` again.
+
 ## [2026.12.20] - 2026-12-20
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.

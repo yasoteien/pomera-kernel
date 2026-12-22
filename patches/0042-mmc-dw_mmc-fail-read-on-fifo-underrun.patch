@@ -1,0 +1,59 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] mmc: dw_mmc: Fail a DMA read with a FIFO underrun
+
+A stale request makes the DMA controller read the FIFO before the data has
+arrived. The FIFO is empty again at the end and no error is reported, but
+the data in memory is shifted. Check the underrun flag after each read and
+report an error, so that the read is retried instead of handing out wrong
+data. Also log data errors, which were only visible with debugging enabled.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/mmc/host/dw_mmc.c b/drivers/mmc/host/dw_mmc.c
+index 9f8aab57db84..d1db090132f9 100644
+--- a/drivers/mmc/host/dw_mmc.c
++++ b/drivers/mmc/host/dw_mmc.c
+@@ -1073,6 +1073,10 @@ static int dw_mci_submit_data_dma(struct dw_mci *host, struct mmc_data *data)
+ 
+ 	host->using_dma = 1;
+ 
++	/* Checked at the end of a read */
++	if (host->use_dma == TRANS_MODE_EDMAC)
++		mci_writel(host, RINTSTS, SDMMC_INT_FRUN);
++
+ 	if (host->use_dma == TRANS_MODE_IDMAC)
+ 		dev_vdbg(host->dev,
+ 			 "sd sg_cpu: %#lx sg_dma: %#lx sg_len: %d\n",
+@@ -1894,7 +1898,11 @@ static int dw_mci_data_complete(struct dw_mci *host, struct mmc_data *data)
+ 			data->error = -EILSEQ;
+ 		}
+ 
+-		dev_dbg(host->dev, "data error, status 0x%08x\n", status);
++		if (!host->mrq || !host->mrq->cmd ||
++		    !mmc_op_tuning(host->mrq->cmd->opcode))
++			dev_warn_ratelimited(host->dev,
++					     "data error, status 0x%08x\n",
++					     status);
+ 
+ 		/*
+ 		 * After an error, there may be data lingering
+@@ -2136,6 +2144,19 @@ static void dw_mci_work_func(struct work_struct *t)
+ 
+ 			dw_mci_stop_fault_timer(host);
+ 			dw_mci_stop_dma(host);
++
++			/*
++			 * An underrun means that the DMA read the FIFO before
++			 * the data had arrived, and that the data in memory is
++			 * shifted. The word count of the FIFO does not show it.
++			 */
++			if (host->use_dma == TRANS_MODE_EDMAC && host->using_dma &&
++			    (data->flags & MMC_DATA_READ) &&
++			    !(host->data_status & DW_MCI_DATA_ERROR_FLAGS) &&
++			    (mci_readl(host, RINTSTS) & SDMMC_INT_FRUN)) {
++				dev_warn_ratelimited(host->dev, "FIFO underrun in a DMA read\n");
++				host->data_status |= SDMMC_INT_DCRC;
++			}
+ 			host->data = NULL;
+ 			set_bit(EVENT_DATA_COMPLETE, &host->completed_events);
+ 			err = dw_mci_data_complete(host, data);

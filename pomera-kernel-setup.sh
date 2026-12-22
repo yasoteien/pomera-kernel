@@ -32,7 +32,7 @@ status) [ -e "$KEY" ] || [ -e "$SOURCE" ]; exit $? ;;
 install|source|remove) ;;
 *) sed -n '7,12p' "$0" >&2; exit 2 ;;
 esac
-[ "$(id -u)" = 0 ] || die "root で流してください（sudo sh $0 $mode）。" "Run it as root (sudo sh $0 $mode)."
+[ "$(id -u)" = 0 ] || die "root で流してください（sudo sh $0 ${mode}）。" "Run it as root (sudo sh $0 $mode)."
 if [ "$mode" = remove ]; then
 	rm -f "$KEY" "$SOURCE"
 	say "公開鍵と apt の置き場を消しました（入れたカーネルはそのままです。戻すなら sudo pomera-kernel rollback）。" \
@@ -102,7 +102,7 @@ apt-get update
 apt-get install -y pomera-kernel
 after=$(dpkg-query -W -f='${Version}' pomera-kernel 2>/dev/null || true)
 if [ -n "$before" ] && [ "$before" = "$after" ]; then
-	say "pomera-kernel はもう最新（$after）です。新しく試すカーネルはありません。" \
+	say "pomera-kernel はもう最新（${after}）です。新しく試すカーネルはありません。" \
 		"pomera-kernel is already the newest ($after): there is no new kernel to try."
 	exit 0
 fi

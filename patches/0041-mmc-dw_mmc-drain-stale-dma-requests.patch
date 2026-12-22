@@ -1,0 +1,136 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] mmc: dw_mmc: Drop stale DMA requests after an aborted transfer
+
+The PL330 can keep a peripheral request latched when a transfer is
+aborted. DMAFLUSHP cannot be used on the RK3128, so the retry reads the
+FIFO before the data arrives. The data in memory is then shifted, no
+error is reported, and later transfers can stay wrong. After an error,
+and once at probe, read the stale requests into a scratch buffer while
+the controller is idle, and empty the FIFO.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/mmc/host/dw_mmc.c b/drivers/mmc/host/dw_mmc.c
+index a45c39e82383..9f8aab57db84 100644
+--- a/drivers/mmc/host/dw_mmc.c
++++ b/drivers/mmc/host/dw_mmc.c
+@@ -937,6 +937,70 @@ static void dw_mci_adjust_fifoth(struct dw_mci *host, struct mmc_data *data)
+ 	mci_writel(host, FIFOTH, fifoth_val);
+ }
+ 
++/*
++ * The external DMAC (PL330) can keep a peripheral request latched when a
++ * transfer is aborted, and DMAFLUSHP does not work on some SoCs
++ * (arm,pl330-broken-no-flushp). The next transfer would then read the FIFO
++ * before any data has arrived, and all the data after that would be shifted
++ * without any error. While the controller is idle, let dummy transfers take
++ * the stale requests until none is left, then empty the FIFO again.
++ */
++static void dw_mci_edmac_drain(struct dw_mci *host)
++{
++	struct dma_async_tx_descriptor *desc;
++	struct dma_slave_config cfg = { };
++	struct dma_tx_state state;
++	dma_cookie_t cookie;
++	bool clean = false;
++	u32 status;
++	int i;
++
++	if (host->use_dma != TRANS_MODE_EDMAC || !host->drain_buf)
++		return;
++
++	/* The controller must not raise new requests meanwhile */
++	dw_mci_ctrl_reset(host, SDMMC_CTRL_FIFO_RESET | SDMMC_CTRL_DMA_RESET);
++	if (readl_poll_timeout_atomic(host->regs + SDMMC_STATUS, status,
++				      !(status & SDMMC_STATUS_DMA_REQ),
++				      1, USEC_PER_MSEC))
++		dev_warn_ratelimited(host->dev, "DMA request stays active\n");
++
++	cfg.src_addr = host->phy_regs + (host->fifo_reg - host->regs);
++	cfg.dst_addr = cfg.src_addr;
++	cfg.src_addr_width = DMA_SLAVE_BUSWIDTH_4_BYTES;
++	cfg.dst_addr_width = DMA_SLAVE_BUSWIDTH_4_BYTES;
++	cfg.src_maxburst = 16;
++	cfg.dst_maxburst = 16;
++	cfg.direction = DMA_DEV_TO_MEM;
++	if (dmaengine_slave_config(host->dms->ch, &cfg))
++		return;
++
++	for (i = 0; i < 4 && !clean; i++) {
++		desc = dmaengine_prep_slave_single(host->dms->ch, host->drain_dma,
++						   PAGE_SIZE, DMA_DEV_TO_MEM,
++						   DMA_CTRL_ACK);
++		if (!desc)
++			break;
++		cookie = dmaengine_submit(desc);
++		dma_async_issue_pending(host->dms->ch);
++		udelay(20);
++		dmaengine_tx_status(host->dms->ch, cookie, &state);
++		dmaengine_terminate_async(host->dms->ch);
++		clean = state.residue == PAGE_SIZE;
++		if (!clean)
++			dev_warn_ratelimited(host->dev,
++					     "dropped %lu bytes of stale DMA requests\n",
++					     PAGE_SIZE - state.residue);
++	}
++	if (!clean)
++		dev_warn_ratelimited(host->dev, "stale DMA requests may remain\n");
++
++	dw_mci_ctrl_reset(host, SDMMC_CTRL_FIFO_RESET);
++	mci_writel(host, RINTSTS,
++		   SDMMC_INT_FRUN | SDMMC_INT_RXDR | SDMMC_INT_TXDR);
++	host->prev_blksz = 0;
++}
++
+ static void dw_mci_ctrl_thld(struct dw_mci *host, struct mmc_data *data)
+ {
+ 	unsigned int blksz = data->blksz;
+@@ -1837,6 +1901,7 @@ static int dw_mci_data_complete(struct dw_mci *host, struct mmc_data *data)
+ 		 * in the FIFO
+ 		 */
+ 		dw_mci_reset(host);
++		dw_mci_edmac_drain(host);
+ 	} else {
+ 		data->bytes_xfered = data->blocks * data->blksz;
+ 		data->error = 0;
+@@ -2117,8 +2182,10 @@ static void dw_mci_work_func(struct work_struct *t)
+ 				break;
+ 
+ 			/* CMD error in data command */
+-			if (mrq->cmd->error && mrq->data)
++			if (mrq->cmd->error && mrq->data) {
+ 				dw_mci_reset(host);
++				dw_mci_edmac_drain(host);
++			}
+ 
+ 			dw_mci_stop_fault_timer(host);
+ 			host->cmd = NULL;
+@@ -2993,6 +3060,15 @@ static void dw_mci_init_dma(struct dw_mci *host)
+ 				__func__);
+ 			goto no_dma;
+ 		}
++		if (host->use_dma == TRANS_MODE_EDMAC) {
++			host->drain_buf = dmam_alloc_coherent(host->dev, PAGE_SIZE,
++							      &host->drain_dma,
++							      GFP_KERNEL);
++			if (!host->drain_buf)
++				dev_warn(host->dev, "no buffer to drain the DMA requests\n");
++			/* A boot loader or kexec may have left one behind */
++			dw_mci_edmac_drain(host);
++		}
+ 	} else {
+ 		dev_err(host->dev, "DMA initialization not found.\n");
+ 		goto no_dma;
+diff --git a/drivers/mmc/host/dw_mmc.h b/drivers/mmc/host/dw_mmc.h
+index 38610c89d54a..e9291e970bd4 100644
+--- a/drivers/mmc/host/dw_mmc.h
++++ b/drivers/mmc/host/dw_mmc.h
+@@ -192,6 +192,8 @@ struct dw_mci {
+ 
+ 	/* For edmac */
+ 	struct dw_mci_dma_slave *dms;
++	void			*drain_buf;
++	dma_addr_t		drain_dma;
+ 	/* Registers's physical base address */
+ 	resource_size_t		phy_regs;
+ 

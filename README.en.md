@@ -124,7 +124,7 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 
 | Path | What |
 |---|---|
-| `patches/` | patches on mainline and their order (`series`) |
+| `patches/` | patches on mainline and their order (`series`). 0040 to 0042 fix a Linux kernel bug that can corrupt data read from the SD card (see 2026.12.22 in `CHANGELOG.en.md`) |
 | `configs/` | kernel configuration |
 | `scripts/` | script that fetches the stable release, applies the patches and builds |
 | `deb/` | script that builds the .deb, the tool for trying, confirming and rolling back (`pomera-kernel`), and the script that unloads and reloads the wireless modules around hibernation |
