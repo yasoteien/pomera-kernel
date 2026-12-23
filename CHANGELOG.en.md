@@ -4,6 +4,22 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.23] - 2026-12-23
+
+Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
+
+### Changed
+
+- Follow Linux 7.3 from 7.3.10 to 7.3.11 (`pomera-kernel-7.3.11-wk20261223`). Includes fixes to networking (TCP, IPv4, IPv6 and netfilter), Bluetooth (connection handling), I2C (rk3x), overlayfs and GPIO.
+- The DM250 patches 0006 and 0030 (watchdog) were updated for the dw_wdt changes in Linux 7.3.11. Their behavior is unchanged.
+- The fix for data read from the SD card being corrupted (patches 0040 to 0043), added in 2026.12.22, is included in this release too.
+- The other patches, U-Boot (`dm250.8`) and `pomera-kernel-tools` (0.13) are the same as before.
+- Linux 7.3 is now a longterm (LTS) series on kernel.org, with a projected EOL of October 2028.
+
+### Known Issues
+
+- When upgrading from 2026.12.20 or earlier, the DM250 may stop responding while the kernel package is being unpacked. If the screen does not change for more than 10 minutes and the keyboard does not respond, force a power-off, power it on again, run `sudo dpkg --configure -a`, run `sudo apt upgrade` again, and then reboot. The cause has not been identified, so we are watching for a recurrence on 2026.12.22 and later.
+
 ## [2026.12.22] - 2026-12-22
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.
