@@ -128,7 +128,7 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 | `configs/` | kernel configuration |
 | `scripts/` | script that fetches the stable release, applies the patches and builds |
 | `deb/` | script that builds the .deb, the tool for trying, confirming and rolling back (`pomera-kernel`), and the script that unloads and reloads the wireless modules around hibernation |
-| `dts/` | device tree: the DTS of the image (`rk3128-pomera-dm250-image.dts`), the scripts that fix it (`mk_leds.sh`, `mk_panel.sh`) and the script that builds the RSCE for the SD card (`mk_rsce.sh`) |
+| `dts/` | device tree: the DTS of the image (`rk3128-pomera-dm250-image.dts`), the scripts that fix it (`mk_leds.sh`, `mk_panel.sh`, `mk_voltage.sh`) and the script that builds the RSCE for the SD card (`mk_rsce.sh`) |
 | `uboot/` | source of the U-Boot on the SD card (patches for mainline U-Boot v2026.07, build script, sha256 of the result) |
 | `apt/` | public key of the apt signature |
 | `image-fixes/` | source of the fix package (`pomera-image-fixes`) for the 2026.11.23 and 2026.11.28 SD card images |
@@ -141,7 +141,8 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 
 - `mk_leds.sh`: wires the interrupt of the RK818 (power IC) as on the device and adds the charging LED.
 - `mk_panel.sh`: corrects the panel size to 7.0 inches (154 × 86 mm).
-- `mk_rsce.sh`: applies the two and builds the RSCE that goes into the package, checking the sha256 of each step.
+- `mk_voltage.sh`: corrects the CPU and GPU voltages and frequencies, based on the stock settings of the DM250.
+- `mk_rsce.sh`: applies the three and builds the RSCE that goes into the package, checking the sha256 of each step.
 
 ## License
 

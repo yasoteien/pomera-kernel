@@ -8,7 +8,7 @@
 #
 # 作る物:
 #   rk3128-pomera-dm250-image.dtb   イメージの DTB と同じ物
-#   rk3128-pomera-dm250.dtb         それに mk_leds.sh・mk_panel.sh を当てた物
+#   rk3128-pomera-dm250.dtb         それに mk_leds.sh・mk_panel.sh・mk_voltage.sh を当てた物
 #   rsce.bin                        1MiB の RSCE（項目 rk-kernel.dtb 1 つ）。SD カードの
 #                                   24MiB の位置（RSCE 領域）に書く物
 # どれも sha256 を確かめる。違えば止まる。要る物: dtc・fdtput・fdtget（device-tree-compiler）、python3。
@@ -26,9 +26,10 @@ dtc -q -b 0 -I dts -O dtb -o rk3128-pomera-dm250-image.dtb "$HERE/rk3128-pomera-
 check rk3128-pomera-dm250-image.dtb bd97037c2e7eddb99a9a4042e1ffc716402c5199450aafbe3a5bacf6ef8b4c48
 
 bash "$HERE/mk_leds.sh" rk3128-pomera-dm250-image.dtb leds.dtb.tmp
-bash "$HERE/mk_panel.sh" leds.dtb.tmp rk3128-pomera-dm250.dtb
-rm leds.dtb.tmp
-check rk3128-pomera-dm250.dtb e39acaed18786ffa5a0eb546667c026e3f52ef6c0b9cc5aec40cae0aade18a9f
+bash "$HERE/mk_panel.sh" leds.dtb.tmp panel.dtb.tmp
+bash "$HERE/mk_voltage.sh" panel.dtb.tmp rk3128-pomera-dm250.dtb
+rm leds.dtb.tmp panel.dtb.tmp
+check rk3128-pomera-dm250.dtb d5e6b258a4541f231df90096a9d77f41575304e8b6b0e72c9f17fe1329732f06
 
 # RSCE: 0x000 "RSCE" の頭、0x200 項目 "ENTR" と名前、0x304 DTB の位置（512 バイト単位で 2 = 0x400）、
 # 0x308 DTB の長さ、0x400 から DTB、残りは 0 で 1MiB
@@ -45,4 +46,4 @@ assert 0x400 + len(d) <= len(r)
 r[0x400:0x400 + len(d)] = d
 open(sys.argv[2], "wb").write(r)
 PY
-check rsce.bin 75e3b8e9b06775e87e45848f1c88fe6f78ed22826da207bfe8d3f52fc94fa4be
+check rsce.bin 1fdee43e00bf10253025da67e5793022595d480e7979e5f7adb8c69f0dc1ed01

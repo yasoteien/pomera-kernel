@@ -4,6 +4,65 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.25] - 2026-12-25
+
+How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). After a reboot the new version is started once as a test, and is kept if it starts normally.
+
+**The CPU ran at lower voltages than the stock settings of the DM250. This release fixes that. It is a strong candidate for the cause of the rare freezes, and we recommend the update to everyone.** The freezes are hard to reproduce, so neither the cause nor the fix is confirmed yet.
+
+### Fixed
+
+- CPU voltage: now the stock setting plus 0.05 V (216 to 816 MHz).
+- GPU: the maximum is now 400 MHz instead of 480 MHz, which was above the limit in the RK3128 datasheet (400 MHz).
+- The supply shared with the memory (`vdd_logic`) is now 1.050 V instead of 0.975 V when the GPU runs at 200 MHz. The stock settings ask for at least 1.000 V for the memory.
+- There is now a wait between raising the voltage and raising the frequency (`regulator-ramp-delay`). It was not set before.
+
+![Pomera DM250: CPU frequency and voltage](dts/cpu-voltage-en.png)
+
+| CPU frequency | Stock | Previous versions | This version |
+|---:|---:|---:|---:|
+| 216 MHz | 1.000 V | 0.950 V | 1.050 V |
+| 408 MHz | 1.025 V | 0.950 V | 1.075 V |
+| 600 MHz | 1.050 V | 0.950 V | 1.100 V |
+| 696 MHz | 1.075 V | 0.975 V | 1.125 V |
+| 816 MHz | 1.100 V | 1.075 V | 1.150 V |
+| 1008 MHz | none | 1.200 V | 1.200 V |
+| 1200 MHz | none | 1.325 V | 1.325 V |
+
+### Background
+
+On 25 December 2026 a DM250 froze while installing a package, and we could record the kernel error (Oops) just before the freeze. It looks as if the CPU ran an instruction that differs from the one in memory. We then checked the CPU voltage settings and found that they were lower than the stock ones.
+
+#### Cause
+
+The CPU voltage was up to 0.1 V below the stock setting, for two reasons.
+
+1. We used the default settings for the RK3128 in the Linux kernel (`rk3128.dtsi`) as they are. They are meant for RK3128 devices in general, not for the DM250. The 480 MHz step of the GPU came from the same file.
+2. The system started without problems, so we did not compare the values with the stock settings of the DM250 or with the RK3128 datasheet.
+
+#### What the new values are based on
+
+- The CPU voltages follow the settings of the manufacturer, King Jim. The update files that King Jim publishes for the DM250 contain a device tree (hardware settings), and the table of CPU frequencies and voltages can be read from it. Versions 1.1.0.0, 1.2.0.0, 1.3.0.0 and 1.4.0.0 all have the same values.
+- We added 0.05 V because Debian loads the CPU more heavily than the stock system. Even if the voltage drops a little when the load changes, it should stay above the stock value.
+- 1008 MHz and 1200 MHz do not exist in the stock settings and are unchanged. The datasheet gives 1.2 GHz as the maximum CPU frequency. The frequency at the time of the freeze was not recorded, so these two may still be the cause.
+- The GPU limit follows the datasheet. The stock limit is also 400 MHz.
+
+The change is in `dts/mk_voltage.sh`.
+
+### Effects
+
+- The CPU uses slightly more power between 216 and 816 MHz, and so does the GPU at 200 MHz. We have not measured the effect on battery life.
+- Software that uses the GPU heavily may draw a little more slowly. We saw no clear change in the Pomera version of chapter 6 of our game.
+
+### Not changed
+
+- Linux (7.3.11), the patches, U-Boot (`dm250.8`) and `pomera-kernel-tools` (`0.13`) are the same as in the previous version.
+
+### Known issues
+
+- When you update from 2026.12.23 or earlier, the DM250 may freeze during the update. If the screen does not change for more than 10 minutes and the keys do not respond, force the power off and on again. Then run `sudo dpkg --configure -a`, run `sudo apt upgrade` again, and reboot.
+- If it still freezes after this update, please let us know in the GitHub Issues.
+
 ## [2026.12.23] - 2026-12-23
 
 Upgrade with `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The next boot tries the new kernel once and confirms it if healthy.

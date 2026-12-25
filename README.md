@@ -128,7 +128,7 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 | `configs/` | カーネルの設定 |
 | `scripts/` | Linux 7.3 の版を取ってパッチを当てて組む台本 |
 | `deb/` | .deb を組む台本と、試し起動・確定・戻しの道具（`pomera-kernel`）、hibernate の時に無線のモジュールを外して入れ直す台本 |
-| `dts/` | デバイスツリー。イメージの DTS（`rk3128-pomera-dm250-image.dts`）と、それを直す台本（`mk_leds.sh`・`mk_panel.sh`）、SD カードの RSCE を組む台本（`mk_rsce.sh`） |
+| `dts/` | デバイスツリー。イメージの DTS（`rk3128-pomera-dm250-image.dts`）と、それを直す台本（`mk_leds.sh`・`mk_panel.sh`・`mk_voltage.sh`）、SD カードの RSCE を組む台本（`mk_rsce.sh`） |
 | `uboot/` | SD カードの U-Boot のソース（U-Boot v2026.07（公式） に当てるパッチ・組む台本・組んだ物の sha256） |
 | `apt/` | apt の署名の公開鍵 |
 | `image-fixes/` | 2026.11.23・2026.11.28 版 SD イメージ向け修正パッケージ（`pomera-image-fixes`）のソース |
@@ -141,7 +141,8 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 
 - `mk_leds.sh`: RK818（電源 IC）の割り込みの結線を実機に合わせ、充電の LED を足す。
 - `mk_panel.sh`: パネルの寸法を 7.0 型（154×86mm）に直す。
-- `mk_rsce.sh`: 上の 2 つを当てて、パッケージに入れる RSCE を組む。途中の物も含めて sha256 を確かめる。
+- `mk_voltage.sh`: CPU・GPU の電圧と周波数の設定を、DM250 の純正の設定を基準に直す。
+- `mk_rsce.sh`: 上の 3 つを当てて、パッケージに入れる RSCE を組む。途中の物も含めて sha256 を確かめる。
 
 ## ライセンス
 
