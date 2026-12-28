@@ -1,0 +1,93 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] ARM: dts: rockchip: rk3128: add the HEVC decoder and the RGA
+
+Add both blocks, the IOMMU of the HEVC decoder and the port that it shares
+with the VPU, and extend the registers of the VOP up to its display LUT.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/arch/arm/boot/dts/rockchip/rk3128.dtsi b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+index 557c38766..bf63abe44 100644
+--- a/arch/arm/boot/dts/rockchip/rk3128.dtsi
++++ b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+@@ -9,6 +9,7 @@
+ #include <dt-bindings/interrupt-controller/irq.h>
+ #include <dt-bindings/pinctrl/rockchip.h>
+ #include <dt-bindings/power/rk3128-power.h>
++#include <dt-bindings/power/rk3128-vcodec-port.h>
+ 
+ / {
+ 	compatible = "rockchip,rk3128";
+@@ -121,6 +122,13 @@ opp-1200000000 {
+ 		};
+ 	};
+ 
++	vcodec_port: power-controller {
++		compatible = "rockchip,rk3128-vcodec-port";
++		power-domains = <&power RK3128_PD_VIDEO>;
++		rockchip,grf = <&grf>;
++		#power-domain-cells = <1>;
++	};
++
+ 	display_subsystem: display-subsystem {
+ 		compatible = "rockchip,display-subsystem";
+ 		ports = <&vop_out>;
+@@ -260,6 +268,28 @@ power-domain@RK3128_PD_GPU {
+ 		};
+ 	};
+ 
++	hevc: video-codec@10104000 {
++		compatible = "rockchip,rk3128-vdec";
++		reg = <0x10104000 0x440>;
++		interrupts = <GIC_SPI 66 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cru ACLK_VEPU>, <&cru HCLK_VDPU>,
++			 <&cru SCLK_HEVC_CORE>;
++		clock-names = "axi", "ahb", "core";
++		iommus = <&hevc_mmu>;
++		power-domains = <&vcodec_port RK3128_VCODEC_PORT_HEVC>;
++	};
++
++	hevc_mmu: iommu@10104440 {
++		compatible = "rockchip,iommu";
++		reg = <0x10104440 0x40>, <0x10104480 0x40>;
++		interrupts = <GIC_SPI 65 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cru ACLK_VEPU>, <&cru HCLK_VDPU>,
++			 <&cru SCLK_HEVC_CORE>;
++		clock-names = "aclk", "iface", "core";
++		power-domains = <&vcodec_port RK3128_VCODEC_PORT_HEVC>;
++		#iommu-cells = <0>;
++	};
++
+ 	vpu: video-codec@10106000 {
+ 		compatible = "rockchip,rk3128-vpu", "rockchip,rk3066-vpu";
+ 		reg = <0x10106000 0x800>;
+@@ -271,7 +301,7 @@ vpu: video-codec@10106000 {
+ 		clock-names = "aclk_vdpu", "hclk_vdpu",
+ 			      "aclk_vepu", "hclk_vepu";
+ 		iommus = <&vpu_mmu>;
+-		power-domains = <&power RK3128_PD_VIDEO>;
++		power-domains = <&vcodec_port RK3128_VCODEC_PORT_VPU>;
+ 	};
+ 
+ 	vpu_mmu: iommu@10106800 {
+@@ -280,10 +310,19 @@ vpu_mmu: iommu@10106800 {
+ 		interrupts = <GIC_SPI 67 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cru ACLK_VEPU>, <&cru HCLK_VDPU>;
+ 		clock-names = "aclk", "iface";
+-		power-domains = <&power RK3128_PD_VIDEO>;
++		power-domains = <&vcodec_port RK3128_VCODEC_PORT_VPU>;
+ 		#iommu-cells = <0>;
+ 	};
+ 
++	rga: rga@1010c000 {
++		compatible = "rockchip,rk3128-rga";
++		reg = <0x1010c000 0x1000>;
++		interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&cru ACLK_RGA>, <&cru HCLK_RGA>;
++		clock-names = "aclk", "hclk";
++		power-domains = <&power RK3128_PD_VIO>;
++	};
++
+ 	vop: vop@1010e000 {
+ 		compatible = "rockchip,rk3126-vop";
+ 		reg = <0x1010e000 0x300>, <0x1010ec00 0x400>;

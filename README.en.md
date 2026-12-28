@@ -112,6 +112,53 @@ Connect devices that need power (USB Ethernet, phones, etc.) through a powered h
 
 The problem where devices plugged into a hub later are not recognized is unrelated to this 5 V output (the Pomera's USB cannot wake a hub that has gone into power saving). pomera-kernel-tools 0.8 fixes it by keeping hubs awake.
 
+## Video decoding and 2D blitting
+
+Since 2026.12.29 the following blocks of the RK3128 can be used. They need programs that support them; existing programs do not become faster by themselves.
+
+| Block | Features | How programs use it |
+|---|---|---|
+| video decoders | decoding of H.264, H.265, MPEG-2 and VP8 video and of JPEG pictures | V4L2 (`/dev/video*`, `/dev/media*`) |
+| RGA | copying, scaling, colour conversion and blending of pictures | its own ioctls (`/dev/rga1`, defined in `include/uapi/linux/rk_rga1.h`) |
+| display controller (VOP) | overlaying text on video, scaling of video | DRM/KMS planes (`/dev/dri/card0`) |
+
+The user has to be in the `video` group. To check:
+
+```sh
+id -nG                          # is video in the list?
+ls -l /dev/video* /dev/rga1     # are the devices there?
+```
+
+If not, add the user to the group and log in again:
+
+```sh
+sudo usermod -aG video "$USER"
+```
+
+To try decoding a video file with GStreamer (for H.265 use `h265parse ! v4l2slh265dec`):
+
+```sh
+sudo apt install gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+gst-launch-1.0 filesrc location=video.mp4 ! qtdemux ! h264parse ! v4l2slh264dec ! fakesink
+```
+
+Web browsers do not use the video decoders.
+
+## TV tuner torne
+
+Since 2026.12.29 the "torne" (CECH-ZD1 J), the terrestrial TV tuner of the PS3, can receive Japanese TV on the DM250. It is meant for watching 1seg.
+
+- **What you need**: the torne, a TV antenna cable, a USB hub with its own power supply (the Pomera does not supply 5 V on USB) and a program to watch with.
+- **Use**: when the tuner is plugged in, its driver (`torne_drv`) is loaded and `/dev/tornevideo0` appears. Users in the `video` group can use it.
+- **For programs**: tune with the same ioctls as [px4_drv](https://github.com/tsukumijima/px4_drv) and `read()` an MPEG-2 TS.
+- **Not supported**: the card slot (B-CAS card). Full-segment broadcasts are scrambled and cannot be watched with this driver alone.
+- **If it is not found**: unplug the tuner and plug it in again.
+- **When the reception ends**: unplugging the tuner and system sleep end a reception. If the program does not go on by itself, start it again.
+
+To disturb a USB audio interface on the same hub less, the data is fetched 6 KB at a time with a pause of 2 ms. The module parameters `urb_num`, `urb_packets` and `gap_us` change this.
+
+The driver is [torne_drv](https://github.com/mihalinn/torne_drv) v0.1.3 by mihalinn with changes for the DM250. Please do not send questions or reports about this changed copy to its author.
+
 ## Charging a nearly empty battery
 
 When the battery is nearly empty (around 3.4 V), charge it with the supplied AC adapter (or a powered hub).
@@ -124,11 +171,12 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 
 | Path | What |
 |---|---|
-| `patches/` | patches on mainline and their order (`series`). 0040 to 0042 fix a Linux kernel bug that can corrupt data read from the SD card (see 2026.12.22 in `CHANGELOG.en.md`) |
+| `patches/` | patches on mainline and their order (`series`). 0040 to 0042 fix a Linux kernel bug that can corrupt data read from the SD card (see 2026.12.22 in `CHANGELOG.en.md`). 0044 to 0058 are the drivers for video decoding, the 2D blitter and the display controller |
 | `configs/` | kernel configuration |
 | `scripts/` | script that fetches the stable release, applies the patches and builds |
 | `deb/` | script that builds the .deb, the tool for trying, confirming and rolling back (`pomera-kernel`), and the script that unloads and reloads the wireless modules around hibernation |
-| `dts/` | device tree: the DTS of the image (`rk3128-pomera-dm250-image.dts`), the scripts that fix it (`mk_leds.sh`, `mk_panel.sh`, `mk_voltage.sh`) and the script that builds the RSCE for the SD card (`mk_rsce.sh`) |
+| `torne/` | source of the driver for the torne TV tuner (`torne_drv` v0.1.3 with changes; see `torne/README.md` for the changes and `torne/NOTICE` for the copyright notices) |
+| `dts/` | device tree: the DTS of the image (the Debian 13 image by ichinomoto; `rk3128-pomera-dm250-image.dts`), the scripts that fix it (`mk_leds.sh`, `mk_panel.sh`, `mk_voltage.sh`, `mk_hwaccel.sh`) and the script that builds the RSCE (the Rockchip format that holds the device tree) for the SD card (`mk_rsce.sh`) |
 | `uboot/` | source of the U-Boot on the SD card (patches for mainline U-Boot v2026.07, build script, sha256 of the result) |
 | `apt/` | public key of the apt signature |
 | `image-fixes/` | source of the fix package (`pomera-image-fixes`) for the 2026.11.23 and 2026.11.28 SD card images |
@@ -142,11 +190,13 @@ While the battery is below about 3.5 V, the Pomera does not sleep when the lid i
 - `mk_leds.sh`: wires the interrupt of the RK818 (power IC) as on the device and adds the charging LED.
 - `mk_panel.sh`: corrects the panel size to 7.0 inches (154 × 86 mm).
 - `mk_voltage.sh`: corrects the CPU and GPU voltages and frequencies, based on the stock settings of the DM250.
-- `mk_rsce.sh`: applies the three and builds the RSCE that goes into the package, checking the sha256 of each step.
+- `mk_hwaccel.sh`: adds the HEVC decoder and the 2D blitter, and extends the settings of the display controller.
+- `mk_rsce.sh`: applies the four and builds the RSCE that goes into the package, checking the sha256 of each step.
 
 ## License
 
 - Kernel and patches: GPL-2.0 (changes to mainline files keep the mainline headers; our new files are GPL-2.0-only). See `LICENSE`.
+- Driver for the torne (`torne/`): GPL-2.0-only. See `torne/NOTICE` for the software it is built on and its copyright holders.
 - Scripts and tools (`scripts/`, `deb/`, the scripts in `dts/`): GPL-2.0-or-later.
 - Device tree (the DTS in `dts/`): GPL-2.0-or-later (as mainline `rk3128.dtsi`).
 - U-Boot and its patches (`uboot/`): GPL-2.0+ (as mainline U-Boot); origins in `uboot/README.md`.

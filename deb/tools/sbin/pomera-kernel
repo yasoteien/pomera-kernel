@@ -282,7 +282,7 @@ crash_point() { if crash_at "$1"; then boom "$1"; fi; }
 
 KEEP_CONF=/etc/apt/apt.conf.d/01pomera-kernel-autoremove
 
-# apt の autoremove が消さない版を書く（2026-11-04 のユーザーの決定: 古い版は autoremove、今の版と 1 つ前は残す）。
+# apt の autoremove が消さない版を書く（2026-11-04 に決定: 古い版は autoremove、今の版と 1 つ前は残す）。
 # 今の組（次の起動の組）・1 つ前の組（prev）・動いている版・待っている版のうち、入っているパッケージの物だけ。
 # Debian の linux-image の 01autoremove-kernels と同じ APT::NeverAutoRemove の形。
 write_keep() {  # 0.9: 引数で版を足せる（image-init が、まだ動いていない組 0 の版を残すため）。引数なしは今までどおり
@@ -322,7 +322,7 @@ prev_name() {
 TRIAL_CONF=/etc/systemd/system.conf.d/99-pomera-kernel-trial.conf
 watchdog_release() {
 	mkdir -p "$(dirname "$TRIAL_CONF")"
-	printf '# pomera-kernel: 試し起動の間だけ systemd に watchdog を手放させる（確定・戻りの後に消す）\n[Manager]\nRuntimeWatchdogSec=0\n' > "$TRIAL_CONF"
+	printf '# pomera-kernel: テスト起動の間だけ systemd に watchdog を手放させる（確定・戻りの後に消す）\n[Manager]\nRuntimeWatchdogSec=0\n' > "$TRIAL_CONF"
 	systemctl daemon-reexec
 	for _ in 1 2 3 4 5 6 7 8 9 10; do
 		[ "$(systemctl show -p RuntimeWatchdogUSec --value 2>/dev/null)" = 0 ] && return 0
@@ -567,9 +567,9 @@ status() {
 case "${1:-}" in
 status)
 	if [ -r "$DEV" ]; then status; else echo "SD の中身: 読めない（root で）"; fi
-	echo "動いている版: $(uname -r)$(grep -q 'pomera\.trial=' /proc/cmdline && echo '（試しの起動）')"
+	echo "動いている版: $(uname -r)$(grep -q 'pomera\.trial=' /proc/cmdline && echo '（テスト起動）')"
 	[ -f "$VAR/pending" ] && echo "次の起動で試す版: $(cat "$VAR/pending")"
-	[ -f "$VAR/trying" ] && echo "試している版: $(cat "$VAR/trying")"
+	[ -f "$VAR/trying" ] && echo "テスト起動中の版: $(cat "$VAR/trying")"
 	[ -f "$VAR/writing" ] && echo "確定の書き込みの途中: $(cat "$VAR/writing")"
 	[ -f "$VAR/last" ] && echo "前回の結果: $(cat "$VAR/last")"
 	if [ -f "$VAR/prev/uboot.img" ] && [ -r "$DEV" ]; then
@@ -616,8 +616,8 @@ boot-trial)
 		: > "$VAR/failed-$V"
 		[ "$(cat "$VAR/pending" 2>/dev/null)" = "$V" ] && rm -f "$VAR/pending"
 		watchdog_restore
-		echo "$(date -Is) $V の試しは確定しなかった（今の組で起き直した）" > "$VAR/last"
-		log "$V の試しは確定しなかった。今の組のまま。もう一度試すなら pomera-kernel stage $V"
+		echo "$(date -Is) $V のテスト起動は確定しなかった（今の組で起き直した）" > "$VAR/last"
+		log "$V のテスト起動は確定しなかった。今の組のまま。もう一度試すなら pomera-kernel stage $V"
 		exit 0
 	fi
 	# 試しの外で残っていたら消す（試しの前に止まった時など）
@@ -654,8 +654,8 @@ boot-trial)
 confirm)
 	V=$(sed -n 's/.*pomera\.trial=\([^ ]*\).*/\1/p' /proc/cmdline)
 	[ -n "$V" ] || exit 0
-	[ "$(uname -r)" = "$V" ] || die "試しの版 $V と動いている版 $(uname -r) が違う。確定しない"
-	# 正常の条件（2026-11-04 のユーザーの決定）: systemd が running になる（degraded・失敗なら確定しない）。確定までの起動は 1 回
+	[ "$(uname -r)" = "$V" ] || die "テスト起動の版 $V と動いている版 $(uname -r) が違う。確定しない"
+	# 正常の条件（2026-11-04 に決定）: systemd が running になる（degraded・失敗なら確定しない）。確定までの起動は 1 回
 	st=
 	# 0.13: 待ちを決め打ちの秒数（0.12 までは 90 秒）にせず、watchdog の期限の手前まで待つ（遅い SD でも、起動が終わってから確定する）
 	up=$(cut -d. -f1 /proc/uptime); wait_s=$((OPEN_TIMEOUT - CONFIRM_MARGIN - up)); [ "$wait_s" -gt 0 ] || wait_s=1
@@ -670,7 +670,7 @@ confirm)
 		fi
 		sleep 1
 	done
-	[ "$st" = running ] || die "試しの起動が正常でない（systemctl is-system-running = $st）。確定しない（watchdog で今の組に戻る）"
+	[ "$st" = running ] || die "テスト起動が正常でない（systemctl is-system-running = $st）。確定しない（watchdog で今の組に戻る）"
 	# watchdog を誰が持っているかを、書く前に決める（書いてから V で失敗しないように。2026-11-04、試験 SD で起きた）。
 	# 99-pomera-kernel-trial.conf が効いていれば systemd は持たず、自分で V を書く。持っていれば（古い tools の試しの続きなど）、
 	# systemd が ping し続けるので V は書かずに任せる

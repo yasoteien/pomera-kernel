@@ -77,7 +77,7 @@ FDTP を使っている人は、FDTP の `./configure`（`.deb` 版なら `sudo 
 4. うまく起動しなければ、watchdog で約 5 分以内に自動で今のカーネル（初めて入れる時は、イメージのカーネル）に戻ります（U-Boot は書き換えません）。人の手は要りません。
 5. 確定した後で戻すには `sudo pomera-kernel rollback`（次の起動から、1 つ前の組。カーネルと U-Boot が組で戻ります）。
 
-U-Boot は試しの起動で試せないため、新しい U-Boot は確定の後の次の起動で初めて動きます。そこで起動しなくなった時は、SD カードを抜けば本体の純正のソフトで起動します。SD カードは、PC で `pomera-kernel/RESTORE.txt` の手順（元の U-Boot を書き戻す）か、取っておいた写しで戻してください。
+U-Boot はテスト起動では試せないため、新しい U-Boot は確定の後の次の起動で初めて動きます。そこで起動しなくなった時は、SD カードを抜けば本体の純正のソフトで起動します。SD カードは、PC で `pomera-kernel/RESTORE.txt` の手順（元の U-Boot を書き戻す）か、取っておいた写しで戻してください。
 
 イメージのカーネル向けの回避策（Wi-Fi の PIO・watchdog・nftables など）は、FDTP が入れた物です。FDTP を使っていない人は、何も外す必要はありません。
 
@@ -112,6 +112,53 @@ ichinomoto 氏のイメージの 20261113 版では、`sudo vbus_ctl on` で、�
 
 なお、「ハブに後から挿した機器が認識されない」問題は、この 5V 出力とは別の物です（ハブが省電力で眠ると、本体の USB が起こせない事が原因）。こちらは pomera-kernel-tools 0.8 で、ハブを眠らせないようにして直しました。
 
+## 動画デコーダーと 2D 画像処理
+
+2026.12.29 から、RK3128 に内蔵された次のハードウェアを使えます。対応ソフトが必要で、今お使いのソフトがそのまま速くなるわけではありません。
+
+| ハードウェア | 機能 | プログラムからの使い方 |
+|---|---|---|
+| 動画デコーダー | H.264・H.265・MPEG-2・VP8 動画と JPEG 画像のデコード | V4L2（`/dev/video*`・`/dev/media*`） |
+| RGA | 画像のコピー、拡大・縮小、色変換、半透明合成 | 専用の ioctl（`/dev/rga1`。定義は `include/uapi/linux/rk_rga1.h`） |
+| 表示コントローラー（VOP） | 動画と文字の重ね合わせ、動画の拡大・縮小 | DRM/KMS のプレーン（`/dev/dri/card0`） |
+
+使うには、ユーザーが `video` グループに入っている必要があります。次のコマンドで確認できます。
+
+```sh
+id -nG                          # video があるか
+ls -l /dev/video* /dev/rga1     # デバイスファイルがあるか
+```
+
+`video` グループに入っていない時は、次のコマンドで追加し、ログインし直してください。
+
+```sh
+sudo usermod -aG video "$USER"
+```
+
+GStreamer で動画ファイルのデコードを試す例です（H.265 の場合は `h265parse ! v4l2slh265dec`）。
+
+```sh
+sudo apt install gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+gst-launch-1.0 filesrc location=video.mp4 ! qtdemux ! h264parse ! v4l2slh264dec ! fakesink
+```
+
+Web ブラウザーでの動画再生には、動画デコーダーは使われません。
+
+## 地デジチューナー torne
+
+バージョン 2026.12.29 から、PS3 用の地デジチューナー「torne」（CECH-ZD1 J）を USB につないで、テレビ放送を受信できます。ワンセグの視聴を想定しています。
+
+- **必要なもの**: torne 本体、アンテナケーブル、セルフパワー対応の USB ハブ（電源をつないだもの。ポメラは USB ポートから 5V を出力しません）、視聴ソフト。
+- **使い方**: torne をつなぐと、ドライバー（`torne_drv`）が自動で読み込まれ、`/dev/tornevideo0` が作成されます。`video` グループのユーザーが使えます（グループの確認方法は「動画デコーダーと 2D 画像処理」を参照）。
+- **プログラムからの使い方**: [px4_drv](https://github.com/tsukumijima/px4_drv) と同じ ioctl で選局し、`read()` で MPEG-2 TS を受け取ります。
+- **制限事項**: 内蔵カードスロット（B-CAS カード）には対応していません。フルセグ放送はスクランブルされているため、このドライバーだけでは視聴できません。
+- **認識されない時**: torne を挿し直してください。
+- **受信が止まる場合**: 受信中に torne を抜いた時と、スリープから復帰した時は、受信が終了します。自動で再開しない時は、視聴ソフトを起動し直してください。
+
+同じハブに USB オーディオをつないだ時に音が途切れにくいように、データを 6 KB ずつ、2 ミリ秒の間隔を空けて取り込みます。モジュールパラメーター `urb_num`・`urb_packets`・`gap_us` で変更できます。
+
+このドライバーは、mihalinn 氏の [torne_drv](https://github.com/mihalinn/torne_drv) v0.1.3 を DM250 用に変更したものです。この変更版についての質問や不具合の報告は、元の作者に送らないでください。
+
 ## 電池が空に近い時の充電について
 
 電池がほとんど空（3.4V 前後）の時は、付属の AC アダプタ（または給電したハブ）で充電してください。
@@ -124,11 +171,12 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 
 | 置き場 | 中身 |
 |---|---|
-| `patches/` | Linux 7.3 に当てるパッチと順番（`series`）。0040〜0042 は、SD カードから読み込んだデータが壊れることがある Linux カーネルのバグの修正です（詳しくは `CHANGELOG.md` の 2026.12.22） |
+| `patches/` | Linux 7.3 に当てるパッチと順番（`series`）。0040〜0042 は、SD カードから読み込んだデータが壊れることがある Linux カーネルのバグの修正です（詳しくは `CHANGELOG.md` の 2026.12.22）。0044〜0058 は、動画デコーダー・RGA（2D 画像処理）・表示コントローラー（VOP）のドライバーです |
 | `configs/` | カーネルの設定 |
 | `scripts/` | Linux 7.3 の版を取ってパッチを当てて組む台本 |
-| `deb/` | .deb を組む台本と、試し起動・確定・戻しの道具（`pomera-kernel`）、hibernate の時に無線のモジュールを外して入れ直す台本 |
-| `dts/` | デバイスツリー。イメージの DTS（`rk3128-pomera-dm250-image.dts`）と、それを直す台本（`mk_leds.sh`・`mk_panel.sh`・`mk_voltage.sh`）、SD カードの RSCE を組む台本（`mk_rsce.sh`） |
+| `deb/` | .deb を組む台本と、テスト起動・確定・戻しのツール（`pomera-kernel`）、hibernate の時に無線のモジュールを外して入れ直す台本 |
+| `torne/` | 地デジチューナー torne のドライバーのソース（`torne_drv` v0.1.3 を変更したもの。変更点は `torne/README.md`、著作権表示は `torne/NOTICE`） |
+| `dts/` | デバイスツリー。イメージ（ichinomoto 氏の Debian 13 イメージ）の DTS（`rk3128-pomera-dm250-image.dts`）、それを修正するスクリプト（`mk_leds.sh`・`mk_panel.sh`・`mk_voltage.sh`・`mk_hwaccel.sh`）、SD カードに書き込む RSCE（デバイスツリーを格納する Rockchip の形式）を生成するスクリプト（`mk_rsce.sh`） |
 | `uboot/` | SD カードの U-Boot のソース（U-Boot v2026.07（公式） に当てるパッチ・組む台本・組んだ物の sha256） |
 | `apt/` | apt の署名の公開鍵 |
 | `image-fixes/` | 2026.11.23・2026.11.28 版 SD イメージ向け修正パッケージ（`pomera-image-fixes`）のソース |
@@ -139,14 +187,16 @@ PC の USB ポートのように給電の弱い所につなぐと、本体の消
 
 `dts/rk3128-pomera-dm250-image.dts` は、イメージの SD カードの RSCE 領域にある DTB を、DTS に戻した物です。その DTB は、jcs さんの https://github.com/jcs/linux-dm250 の `pomera-dm250.dts` と、Linux の `rk3128.dtsi`（Rockchip）が元です。この形のまま置き、直す所は台本で当てます。
 
-- `mk_leds.sh`: RK818（電源 IC）の割り込みの結線を実機に合わせ、充電の LED を足す。
-- `mk_panel.sh`: パネルの寸法を 7.0 型（154×86mm）に直す。
-- `mk_voltage.sh`: CPU・GPU の電圧と周波数の設定を、DM250 の純正の設定を基準に直す。
-- `mk_rsce.sh`: 上の 3 つを当てて、パッケージに入れる RSCE を組む。途中の物も含めて sha256 を確かめる。
+- `mk_leds.sh`: RK818（電源 IC）の割り込みの結線を実機に合わせ、充電 LED を追加します。
+- `mk_panel.sh`: パネルの寸法を 7.0 型（154×86 mm）に修正します。
+- `mk_voltage.sh`: CPU・GPU の電圧と周波数を、DM250 の純正の OS の設定を基準に修正します。
+- `mk_hwaccel.sh`: H.265 の動画デコーダーと RGA を追加し、表示コントローラー（VOP）の設定を拡張します。
+- `mk_rsce.sh`: 上の 4 つを順に適用し、パッケージに入れる RSCE を生成します。途中のファイルも含めて sha256 を確認します。
 
 ## ライセンス
 
 - カーネルとパッチ: GPL-2.0（Linux の元のファイルを変えた所は元のヘッダーのまま。私たちの新しいファイルは GPL-2.0-only）。`LICENSE` を見てください。
+- torne のドライバー（`torne/`）: GPL-2.0-only。元になったソフトと著作権者は `torne/NOTICE` を見てください。
 - 台本と道具（`scripts/`・`deb/`・`dts/` の台本）: GPL-2.0-or-later。
 - デバイスツリー（`dts/` の DTS）: GPL-2.0-or-later（Linux の `rk3128.dtsi` に合わせた）。
 - U-Boot とパッチ（`uboot/`）: GPL-2.0+（U-Boot のまま）。出どころは `uboot/README.md`。

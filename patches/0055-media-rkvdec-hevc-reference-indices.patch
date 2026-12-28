@@ -1,0 +1,42 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] media: rkvdec: hevc: check the reference indices of the slices
+
+They come from user space unchecked and index the 16 entries of the DPB, so
+a value of up to 255 reads past the control. Skip such an entry.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c
+index acaf7c20f..73f4da809 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c
+@@ -338,8 +338,11 @@ static void assemble_sw_rps(struct rkvdec_ctx *ctx,
+ 		memset(hw_ps, 0, sizeof(*hw_ps));
+ 
+ 		for (i = 0; i < num_l0_refs; i++) {
+-			const struct v4l2_hevc_dpb_entry dpb_l0 = dpb[sl_params->ref_idx_l0[i]];
++			struct v4l2_hevc_dpb_entry dpb_l0;
+ 
++			if (sl_params->ref_idx_l0[i] >= V4L2_HEVC_DPB_ENTRIES_NUM_MAX)
++				continue;
++			dpb_l0 = dpb[sl_params->ref_idx_l0[i]];
+ 			WRITE_RPS(!!(dpb_l0.flags & V4L2_HEVC_DPB_ENTRY_LONG_TERM_REFERENCE),
+ 				  REF_PIC_LONG_TERM_L0(i));
+ 			WRITE_RPS(sl_params->ref_idx_l0[i], REF_PIC_IDX_L0(i));
+@@ -349,9 +352,13 @@ static void assemble_sw_rps(struct rkvdec_ctx *ctx,
+ 		}
+ 
+ 		for (i = 0; i < num_l1_refs; i++) {
+-			const struct v4l2_hevc_dpb_entry dpb_l1 = dpb[sl_params->ref_idx_l1[i]];
+-			int is_long_term =
+-				!!(dpb_l1.flags & V4L2_HEVC_DPB_ENTRY_LONG_TERM_REFERENCE);
++			struct v4l2_hevc_dpb_entry dpb_l1;
++			int is_long_term;
++
++			if (sl_params->ref_idx_l1[i] >= V4L2_HEVC_DPB_ENTRIES_NUM_MAX)
++				continue;
++			dpb_l1 = dpb[sl_params->ref_idx_l1[i]];
++			is_long_term = !!(dpb_l1.flags & V4L2_HEVC_DPB_ENTRY_LONG_TERM_REFERENCE);
+ 
+ 			WRITE_RPS(is_long_term, REF_PIC_LONG_TERM_L1(i));
+ 			WRITE_RPS(sl_params->ref_idx_l1[i], REF_PIC_IDX_L1(i));

@@ -1,0 +1,146 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] drm/rockchip: vop: gamma LUT, YUV colour space and blend mode on RK3126/RK3128
+
+The VOP has a 256 entry display LUT at offset 0xc00, enabled by SYS_CTRL[28],
+and win0 can convert BT.601 (both ranges) and limited range BT.709.
+
+DSP_CTRL0[29] of win1 is 1 for premultiplied colours. The driver wrote 0,
+so premultiplied overlays came out too dark. Set it from the blend mode.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/arch/arm/boot/dts/rockchip/rk3128.dtsi b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+index c49099954..557c38766 100644
+--- a/arch/arm/boot/dts/rockchip/rk3128.dtsi
++++ b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+@@ -286,7 +286,7 @@ vpu_mmu: iommu@10106800 {
+ 
+ 	vop: vop@1010e000 {
+ 		compatible = "rockchip,rk3126-vop";
+-		reg = <0x1010e000 0x300>;
++		reg = <0x1010e000 0x300>, <0x1010ec00 0x400>;
+ 		interrupts = <GIC_SPI 9 IRQ_TYPE_LEVEL_HIGH>;
+ 		clocks = <&cru ACLK_LCDC0>, <&cru DCLK_VOP>,
+ 			 <&cru HCLK_LCDC0>;
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop.c
+index 0090d8ff0..1e9449d08 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop.c
+@@ -906,6 +906,14 @@ static void vop_plane_atomic_disable(struct drm_plane *plane,
+ 	spin_unlock(&vop->reg_lock);
+ }
+ 
++/* The block has no full range BT.709 */
++static u32 vop_csc_mode(const struct drm_plane_state *state)
++{
++	if (state->color_range == DRM_COLOR_YCBCR_FULL_RANGE)
++		return 1;
++	return state->color_encoding == DRM_COLOR_YCBCR_BT709 ? 2 : 0;
++}
++
+ static void vop_plane_atomic_update(struct drm_plane *plane,
+ 		struct drm_atomic_commit *state)
+ {
+@@ -1026,6 +1034,7 @@ static void vop_plane_atomic_update(struct drm_plane *plane,
+ 
+ 		uv_swap = has_uv_swapped(fb->format->format);
+ 		VOP_WIN_SET(vop, win, uv_swap, uv_swap);
++		VOP_WIN_SET(vop, win, csc_mode, vop_csc_mode(new_state));
+ 	}
+ 
+ 	if (win->phy->scl)
+@@ -1058,6 +1067,8 @@ static void vop_plane_atomic_update(struct drm_plane *plane,
+ 		VOP_WIN_SET(vop, win, src_alpha_ctl, val);
+ 
+ 		VOP_WIN_SET(vop, win, alpha_pre_mul, ALPHA_SRC_PRE_MUL);
++		VOP_WIN_SET(vop, win, src_premultiplied,
++			    new_state->pixel_blend_mode == DRM_MODE_BLEND_PREMULTI);
+ 		VOP_WIN_SET(vop, win, alpha_mode, ALPHA_PER_PIX);
+ 		VOP_WIN_SET(vop, win, alpha_en, 1);
+ 	} else {
+@@ -1850,6 +1861,20 @@ static void vop_plane_add_properties(struct drm_plane *plane,
+ 	if (flags)
+ 		drm_plane_create_rotation_property(plane, DRM_MODE_ROTATE_0,
+ 						   DRM_MODE_ROTATE_0 | flags);
++
++	if (VOP_WIN_HAS_REG(win_data, csc_mode))
++		drm_plane_create_color_properties(plane,
++						  BIT(DRM_COLOR_YCBCR_BT601) |
++						  BIT(DRM_COLOR_YCBCR_BT709),
++						  BIT(DRM_COLOR_YCBCR_LIMITED_RANGE) |
++						  BIT(DRM_COLOR_YCBCR_FULL_RANGE),
++						  DRM_COLOR_YCBCR_BT601,
++						  DRM_COLOR_YCBCR_LIMITED_RANGE);
++
++	if (VOP_WIN_HAS_REG(win_data, src_premultiplied))
++		drm_plane_create_blend_mode_property(plane,
++						     BIT(DRM_MODE_BLEND_PREMULTI) |
++						     BIT(DRM_MODE_BLEND_COVERAGE));
+ }
+ 
+ static int vop_create_crtc(struct vop *vop)
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop.h b/drivers/gpu/drm/rockchip/rockchip_drm_vop.h
+index f04c9731a..11d6fa984 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop.h
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop.h
+@@ -199,10 +199,12 @@ struct vop_win_phy {
+ 	struct vop_reg uv_vir;
+ 	struct vop_reg y_mir_en;
+ 	struct vop_reg x_mir_en;
++	struct vop_reg csc_mode;
+ 
+ 	struct vop_reg dst_alpha_ctl;
+ 	struct vop_reg src_alpha_ctl;
+ 	struct vop_reg alpha_pre_mul;
++	struct vop_reg src_premultiplied;	/* 1: colours already multiplied */
+ 	struct vop_reg alpha_mode;
+ 	struct vop_reg alpha_en;
+ 	struct vop_reg channel;
+diff --git a/drivers/gpu/drm/rockchip/rockchip_vop_reg.c b/drivers/gpu/drm/rockchip/rockchip_vop_reg.c
+index 72301e0a3..04a1189dc 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_vop_reg.c
++++ b/drivers/gpu/drm/rockchip/rockchip_vop_reg.c
+@@ -126,6 +126,7 @@ static const struct vop_win_phy rk3036_win0_data = {
+ 	.uv_mst = VOP_REG(RK3036_WIN0_CBR_MST, 0xffffffff, 0),
+ 	.yrgb_vir = VOP_REG(RK3036_WIN0_VIR, 0xffff, 0),
+ 	.uv_vir = VOP_REG(RK3036_WIN0_VIR, 0x1fff, 16),
++	.csc_mode = VOP_REG(RK3036_DSP_CTRL0, 0x3, 20),
+ 	.alpha_mode = VOP_REG(RK3036_DSP_CTRL0, 0x1, 18),
+ 	.alpha_en = VOP_REG(RK3036_ALPHA_CTRL, 0x1, 0),
+ 	.alpha_pre_mul = VOP_REG(RK3036_DSP_CTRL0, 0x1, 29),
+@@ -216,7 +217,7 @@ static const struct vop_win_phy rk3126_win1_data = {
+ 	.yrgb_vir = VOP_REG(RK3036_WIN1_VIR, 0xffff, 0),
+ 	.alpha_mode = VOP_REG(RK3036_DSP_CTRL0, 0x1, 19),
+ 	.alpha_en = VOP_REG(RK3036_ALPHA_CTRL, 0x1, 1),
+-	.alpha_pre_mul = VOP_REG(RK3036_DSP_CTRL0, 0x1, 29),
++	.src_premultiplied = VOP_REG(RK3036_DSP_CTRL0, 0x1, 29),
+ };
+ 
+ static const struct vop_win_data rk3126_vop_win_data[] = {
+@@ -237,13 +238,25 @@ static const struct vop_output rk3126_output = {
+ 	.mipi_dclk_pol = VOP_REG(RK3036_AXI_BUS_CTRL, 0x1, 29),
+ };
+ 
++static const struct vop_common rk3126_common = {
++	.standby = VOP_REG_SYNC(RK3036_SYS_CTRL, 0x1, 30),
++	.out_mode = VOP_REG(RK3036_DSP_CTRL0, 0xf, 0),
++	.dsp_blank = VOP_REG(RK3036_DSP_CTRL1, 0x1, 24),
++	.dither_down_sel = VOP_REG(RK3036_DSP_CTRL0, 0x1, 27),
++	.dither_down_en = VOP_REG(RK3036_DSP_CTRL0, 0x1, 11),
++	.dither_down_mode = VOP_REG(RK3036_DSP_CTRL0, 0x1, 10),
++	.dsp_lut_en = VOP_REG(RK3036_SYS_CTRL, 0x1, 28),
++	.cfg_done = VOP_REG_SYNC(RK3036_REG_CFG_DONE, 0x1, 0),
++};
++
+ static const struct vop_data rk3126_vop = {
+ 	.intr = &rk3036_intr,
+-	.common = &rk3036_common,
++	.common = &rk3126_common,
+ 	.modeset = &rk3036_modeset,
+ 	.output = &rk3126_output,
+ 	.win = rk3126_vop_win_data,
+ 	.win_size = ARRAY_SIZE(rk3126_vop_win_data),
++	.lut_size = 256,
+ 	.max_output = { 1920, 1080 },
+ };
+ 

@@ -1,0 +1,22 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] media: rkvdec: do not dereference a missing context in the interrupt handler
+
+v4l2_m2m_get_curr_priv() returns NULL when no job is running, and the variant
+handlers use it right away. A stray interrupt then crashes the kernel.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+index 4541ef9ee..10debcaa9 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+@@ -1521,6 +1521,9 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+ 	struct rkvdec_ctx *ctx = v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
+ 	const struct rkvdec_variant *variant = rkvdec->variant;
+ 
++	if (!ctx)
++		return IRQ_NONE;
++
+ 	return variant->ops->irq_handler(ctx);
+ }
+ 

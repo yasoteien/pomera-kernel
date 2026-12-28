@@ -1,0 +1,92 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] media: hantro: do not change the format under queued capture buffers
+
+The size of a capture buffer is only checked when it is queued. The decoder
+then still accepts another size on the OUTPUT queue, which resets the CAPTURE
+format too, and the hardware writes frames of the new size to the buffers of
+the old one. Behind an IOMMU it hits whatever else is mapped there, such as
+the frames of another process.
+
+Refuse such a change while capture buffers are queued or streaming, check the
+size again before a job is started, and do not use a smaller buffer as a
+reference. Buffers that are only allocated do not matter: GStreamer keeps the
+ones that are still displayed over a change of the resolution.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/verisilicon/hantro_drv.c b/drivers/media/platform/verisilicon/hantro_drv.c
+index 758009aa3..a327436c7 100644
+--- a/drivers/media/platform/verisilicon/hantro_drv.c
++++ b/drivers/media/platform/verisilicon/hantro_drv.c
+@@ -54,6 +54,9 @@ dma_addr_t hantro_get_ref(struct hantro_ctx *ctx, u64 ts)
+ 	buf = vb2_find_buffer(q, ts);
+ 	if (!buf)
+ 		return 0;
++	/* A frame from before a change of the resolution is no reference */
++	if (vb2_plane_size(buf, 0) < ctx->dst_fmt.plane_fmt[0].sizeimage)
++		return 0;
+ 	return hantro_get_dec_buf_addr(ctx, buf);
+ }
+ 
+@@ -196,6 +199,11 @@ static void device_run(void *priv)
+ 	src = hantro_get_src_buf(ctx);
+ 	dst = hantro_get_dst_buf(ctx);
+ 
++	/* buf_prepare has checked this, but against the format of that time */
++	if (!ctx->is_encoder &&
++	    vb2_plane_size(&dst->vb2_buf, 0) < ctx->dst_fmt.plane_fmt[0].sizeimage)
++		goto err_request;
++
+ 	ret = hantro_claim(ctx->dev);
+ 	if (ret)
+ 		goto err_request;
+diff --git a/drivers/media/platform/verisilicon/hantro_v4l2.c b/drivers/media/platform/verisilicon/hantro_v4l2.c
+index 7660f3f36..26ac2acd5 100644
+--- a/drivers/media/platform/verisilicon/hantro_v4l2.c
++++ b/drivers/media/platform/verisilicon/hantro_v4l2.c
+@@ -537,6 +537,18 @@ hantro_update_requires_hold_capture_buf(struct hantro_ctx *ctx, u32 fourcc)
+ 	}
+ }
+ 
++/*
++ * The size of a capture buffer is checked when it is queued. Buffers that are
++ * merely allocated may stay: an application that changes the resolution cannot
++ * free those that are still on the screen, and queueing one again checks it.
++ */
++static bool hantro_capture_queued(struct hantro_ctx *ctx)
++{
++	struct vb2_queue *vq = v4l2_m2m_get_dst_vq(ctx->fh.m2m_ctx);
++
++	return vb2_is_streaming(vq) || !list_empty(&vq->queued_list);
++}
++
+ static int hantro_set_fmt_out(struct hantro_ctx *ctx,
+ 			      struct v4l2_pix_format_mplane *pix_mp,
+ 			      bool need_postproc)
+@@ -559,6 +571,13 @@ static int hantro_set_fmt_out(struct hantro_ctx *ctx,
+ 		if (vb2_is_streaming(vq) && pix_mp->pixelformat != ctx->src_fmt.pixelformat) {
+ 			return -EBUSY;
+ 		}
++
++		/* It also resets the CAPTURE format, under the queued buffers */
++		if (hantro_capture_queued(ctx) &&
++		    (pix_mp->pixelformat != ctx->src_fmt.pixelformat ||
++		     pix_mp->width != ctx->src_fmt.width ||
++		     pix_mp->height != ctx->src_fmt.height))
++			return -EBUSY;
+ 	} else {
+ 		/*
+ 		 * The encoder doesn't admit a format change if
+@@ -635,6 +654,12 @@ static int hantro_set_fmt_cap(struct hantro_ctx *ctx,
+ 	if (ret)
+ 		return ret;
+ 
++	if (!ctx->is_encoder && hantro_capture_queued(ctx) &&
++	    (pix_mp->pixelformat != ctx->dst_fmt.pixelformat ||
++	     pix_mp->width != ctx->dst_fmt.width ||
++	     pix_mp->height != ctx->dst_fmt.height))
++		return -EBUSY;
++
+ 	ctx->vpu_dst_fmt = hantro_find_format(ctx, pix_mp->pixelformat);
+ 	ctx->dst_fmt = *pix_mp;
+ 	ret = hantro_set_reference_frames_format(ctx);

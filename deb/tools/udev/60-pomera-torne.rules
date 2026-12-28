@@ -1,0 +1,3 @@
+# pomera-kernel-tools: PS3 用の地デジチューナー torne（CECH-ZD1 J）の受信用デバイスファイル（/dev/tornevideo0 など）を、video グループのユーザーと、本体でログイン中のユーザーが使えるようにする。
+# ドライバー（torne_drv）は、torne を USB につなぐと自動で読み込まれる。
+KERNEL=="tornevideo[0-9]*", SUBSYSTEM=="torne", GROUP="video", MODE="0660", TAG+="uaccess"

@@ -1,0 +1,219 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] media: rkvdec: add the RK3128 HEVC decoder
+
+The block at 0x10104000 has the register layout of the HEVC-only decoder of
+the RK3288, down to the IOMMU at offset 0x440.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/rockchip/rkvdec/Kconfig b/drivers/media/platform/rockchip/rkvdec/Kconfig
+index 5f3bdd848..26a73cacf 100644
+--- a/drivers/media/platform/rockchip/rkvdec/Kconfig
++++ b/drivers/media/platform/rockchip/rkvdec/Kconfig
+@@ -9,6 +9,7 @@ config VIDEO_ROCKCHIP_VDEC
+ 	select V4L2_MEM2MEM_DEV
+ 	select V4L2_H264
+ 	select V4L2_VP9
++	select VIDEO_ROCKCHIP_RK3128_VCODEC if ARM
+ 	help
+ 	  Support for the Rockchip Video Decoder IP present on Rockchip SoCs,
+ 	  which accelerates video decoding.
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c b/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c
+index 88e90c438..acaf7c20f 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec-hevc.c
+@@ -561,7 +561,9 @@ static int rkvdec_hevc_run(struct rkvdec_ctx *ctx)
+ 	schedule_delayed_work(&rkvdec->watchdog_work, msecs_to_jiffies(2000));
+ 
+ 	writel(1, rkvdec->regs + RKVDEC_REG_PREF_LUMA_CACHE_COMMAND);
+-	writel(1, rkvdec->regs + RKVDEC_REG_PREF_CHR_CACHE_COMMAND);
++	/* On the RK3128 this offset belongs to the IOMMU */
++	if (!(rkvdec->variant->quirks & RKVDEC_QUIRK_RK3128_SHARED))
++		writel(1, rkvdec->regs + RKVDEC_REG_PREF_CHR_CACHE_COMMAND);
+ 
+ 	if (rkvdec->variant->quirks & RKVDEC_QUIRK_DISABLE_QOS)
+ 		rkvdec_quirks_disable_qos(ctx);
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+index 10debcaa9..aabd67194 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+@@ -28,6 +28,8 @@
+ #include <media/videobuf2-core.h>
+ #include <media/videobuf2-vmalloc.h>
+ 
++#include <soc/rockchip/rk3128_vcodec.h>
++
+ #include "rkvdec.h"
+ #include "rkvdec-regs.h"
+ #include "rkvdec-vdpu381-regs.h"
+@@ -510,6 +512,25 @@ static const struct rkvdec_coded_fmt_desc rk3288_coded_fmts[] = {
+ 	}
+ };
+ 
++/* The same block, but made for 1080p */
++static const struct rkvdec_coded_fmt_desc rk3128_coded_fmts[] = {
++	{
++		.fourcc = V4L2_PIX_FMT_HEVC_SLICE,
++		.frmsize = {
++			.min_width = 64,
++			.max_width = 1920,
++			.step_width = 64,
++			.min_height = 64,
++			.max_height = 1088,
++			.step_height = 16,
++		},
++		.ctrls = &rkvdec_hevc_ctrls,
++		.ops = &rkvdec_hevc_fmt_ops,
++		.num_decoded_fmts = ARRAY_SIZE(rkvdec_hevc_decoded_fmts),
++		.decoded_fmts = rkvdec_hevc_decoded_fmts,
++	}
++};
++
+ static const struct rkvdec_coded_fmt_desc vdpu381_coded_fmts[] = {
+ 	{
+ 		.fourcc = V4L2_PIX_FMT_HEVC_SLICE,
+@@ -1074,6 +1095,23 @@ static const struct media_device_ops rkvdec_media_ops = {
+ 	.req_queue = v4l2_m2m_request_queue,
+ };
+ 
++#if IS_ENABLED(CONFIG_VIDEO_ROCKCHIP_RK3128_VCODEC)
++static int rkvdec_claim(struct rkvdec_dev *rkvdec)
++{
++	return rkvdec->variant->quirks & RKVDEC_QUIRK_RK3128_SHARED ?
++	       rk3128_vcodec_claim(RK3128_VCODEC_PORT_HEVC) : 0;
++}
++
++static void rkvdec_unclaim(struct rkvdec_dev *rkvdec)
++{
++	if (rkvdec->variant->quirks & RKVDEC_QUIRK_RK3128_SHARED)
++		rk3128_vcodec_release();
++}
++#else
++static int rkvdec_claim(struct rkvdec_dev *rkvdec) { return 0; }
++static void rkvdec_unclaim(struct rkvdec_dev *rkvdec) { }
++#endif
++
+ static void rkvdec_job_finish_no_pm(struct rkvdec_ctx *ctx,
+ 				    enum vb2_buffer_state result)
+ {
+@@ -1094,7 +1132,9 @@ static void rkvdec_job_finish(struct rkvdec_ctx *ctx,
+ {
+ 	struct rkvdec_dev *rkvdec = ctx->dev;
+ 
++	WRITE_ONCE(rkvdec->running, false);
+ 	pm_runtime_put_autosuspend(rkvdec->dev);
++	rkvdec_unclaim(rkvdec);
+ 	rkvdec_job_finish_no_pm(ctx, result);
+ }
+ 
+@@ -1158,6 +1198,16 @@ void rkvdec_schedule_watchdog(struct rkvdec_dev *rkvdec, u32 timeout_threshold)
+ 	schedule_delayed_work(&rkvdec->watchdog_work, msecs_to_jiffies(watchdog_time));
+ }
+ 
++/* The job never ran: complete its request, or the application waits forever */
++static void rkvdec_cancel_job(struct rkvdec_ctx *ctx)
++{
++	struct vb2_v4l2_buffer *src = v4l2_m2m_next_src_buf(ctx->fh.m2m_ctx);
++
++	if (src && src->vb2_buf.req_obj.req)
++		v4l2_ctrl_request_complete(src->vb2_buf.req_obj.req, &ctx->ctrl_hdl);
++	rkvdec_job_finish_no_pm(ctx, VB2_BUF_STATE_ERROR);
++}
++
+ static void rkvdec_device_run(void *priv)
+ {
+ 	struct rkvdec_ctx *ctx = priv;
+@@ -1168,12 +1218,20 @@ static void rkvdec_device_run(void *priv)
+ 	if (WARN_ON(!desc))
+ 		return;
+ 
++	ret = rkvdec_claim(rkvdec);
++	if (ret) {
++		rkvdec_cancel_job(ctx);
++		return;
++	}
++
+ 	ret = pm_runtime_resume_and_get(rkvdec->dev);
+ 	if (ret < 0) {
+-		rkvdec_job_finish_no_pm(ctx, VB2_BUF_STATE_ERROR);
++		rkvdec_unclaim(rkvdec);
++		rkvdec_cancel_job(ctx);
+ 		return;
+ 	}
+ 
++	WRITE_ONCE(rkvdec->running, true);
+ 	ret = desc->ops->run(ctx);
+ 	if (ret)
+ 		rkvdec_job_finish(ctx, VB2_BUF_STATE_ERROR);
+@@ -1217,8 +1275,10 @@ static int rkvdec_queue_init(void *priv,
+ 
+ 	dst_vq->bidirectional = true;
+ 	dst_vq->mem_ops = &vb2_dma_contig_memops;
+-	dst_vq->dma_attrs = DMA_ATTR_ALLOC_SINGLE_PAGES |
+-			    DMA_ATTR_NO_KERNEL_MAPPING;
++	/* The display controller of the RK3128 has no IOMMU */
++	dst_vq->dma_attrs = ctx->dev->variant->quirks & RKVDEC_QUIRK_CONTIGUOUS_DST ?
++			    DMA_ATTR_FORCE_CONTIGUOUS : DMA_ATTR_ALLOC_SINGLE_PAGES;
++	dst_vq->dma_attrs |= DMA_ATTR_NO_KERNEL_MAPPING;
+ 	dst_vq->type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+ 	dst_vq->io_modes = VB2_MMAP | VB2_DMABUF;
+ 	dst_vq->drv_priv = ctx;
+@@ -1521,6 +1581,10 @@ static irqreturn_t rkvdec_irq_handler(int irq, void *priv)
+ 	struct rkvdec_ctx *ctx = v4l2_m2m_get_curr_priv(rkvdec->m2m_dev);
+ 	const struct rkvdec_variant *variant = rkvdec->variant;
+ 
++	/* The registers of the RK3128 block can only be accessed during a job */
++	if (variant->quirks & RKVDEC_QUIRK_RK3128_SHARED && !READ_ONCE(rkvdec->running))
++		return IRQ_NONE;
++
+ 	if (!ctx)
+ 		return IRQ_NONE;
+ 
+@@ -1671,6 +1735,15 @@ static const struct rkvdec_variant rk3288_rkvdec_variant = {
+ 	.has_single_reg_region = true,
+ };
+ 
++static const struct rkvdec_variant rk3128_rkvdec_variant = {
++	.num_regs = 68,
++	.coded_fmts = rk3128_coded_fmts,
++	.num_coded_fmts = ARRAY_SIZE(rk3128_coded_fmts),
++	.ops = &rk3399_variant_ops,
++	.has_single_reg_region = true,
++	.quirks = RKVDEC_QUIRK_RK3128_SHARED | RKVDEC_QUIRK_CONTIGUOUS_DST,
++};
++
+ static const struct rkvdec_variant rk3328_rkvdec_variant = {
+ 	.num_regs = 109,
+ 	.coded_fmts = rkvdec_coded_fmts,
+@@ -1743,6 +1816,10 @@ static const struct rkvdec_variant vdpu383_variant = {
+ };
+ 
+ static const struct of_device_id of_rkvdec_match[] = {
++	{
++		.compatible = "rockchip,rk3128-vdec",
++		.data = &rk3128_rkvdec_variant,
++	},
+ 	{
+ 		.compatible = "rockchip,rk3288-vdec",
+ 		.data = &rk3288_rkvdec_variant,
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.h b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+index a24be6638..03c1ee63e 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.h
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.h
+@@ -24,6 +24,8 @@
+ #include <media/videobuf2-dma-contig.h>
+ 
+ #define RKVDEC_QUIRK_DISABLE_QOS	BIT(0)
++#define RKVDEC_QUIRK_RK3128_SHARED	BIT(1)
++#define RKVDEC_QUIRK_CONTIGUOUS_DST	BIT(2)
+ 
+ #define RKVDEC_1080P_PIXELS		(1920 * 1088)
+ #define RKVDEC_4K_PIXELS		(4096 * 2304)
+@@ -141,6 +143,7 @@ struct rkvdec_dev {
+ 	struct gen_pool *sram_pool;
+ 	struct iommu_domain *iommu_domain;
+ 	struct iommu_domain *empty_domain;
++	bool running;	/* a job owns the block */
+ 	const struct rkvdec_variant *variant;
+ };
+ 

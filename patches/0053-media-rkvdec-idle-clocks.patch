@@ -1,0 +1,31 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] media: rkvdec: do not keep the clocks enabled for the life of the driver
+
+The runtime PM callbacks enable the clocks around each use, but probe also
+enables them once and never lets go, so they run even while the decoder is
+idle.
+
+On the RK3128 this breaks the return from hibernation.  The kernel that
+loads the image has gated these clocks as unused, the restored kernel
+believes they are still running and does not open the gates again, and the
+video power domain cannot leave idle:
+
+  rockchip-pm-domain: failed to get ack on domain 'video', val=0x2000a
+
+Only get the clocks in probe.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/rockchip/rkvdec/rkvdec.c b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+index aabd67194..1f37c1baf 100644
+--- a/drivers/media/platform/rockchip/rkvdec/rkvdec.c
++++ b/drivers/media/platform/rockchip/rkvdec/rkvdec.c
+@@ -1868,7 +1868,7 @@ static int rkvdec_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	ret = devm_clk_bulk_get_all_enabled(&pdev->dev, &rkvdec->clocks);
++	ret = devm_clk_bulk_get_all(&pdev->dev, &rkvdec->clocks);
+ 	if (ret < 0)
+ 		return ret;
+ 

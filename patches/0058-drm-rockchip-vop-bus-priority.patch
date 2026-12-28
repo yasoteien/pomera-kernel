@@ -1,0 +1,103 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] drm/rockchip: vop: raise the bus priority on RK3128
+
+All masters have the same priority in the interconnect after reset. A single
+Cortex-A7 core that fills some hundred kilobytes with memset() writes close
+to 2 GB/s and holds the VOP off long enough for its line buffers to run
+empty. The rest of the frame is then shown up to some tens of lines too low.
+
+Raise the priority from 1 to 2 (of 3) both below and above the bandwidth
+limit: write 0xa to the priority register, which holds 0x5 after reset. The
+mode (regulator), bandwidth and saturation registers stay as they are.
+
+Line buffer empty events (INT_STATUS bit 28), 720p NV12 below a full screen
+ARGB plane, before and after:
+  2 MB memset() every 14 ms for 4 s      141..260 -> 0
+  starting an H.264 decoder for 4 s        20..27 -> 0
+  a music player with video, about 2 minutes    1 -> 0
+  a file manager, 6 screens of 15 s each        5 -> 0
+Copying with the CPU and with the RGA is about 3% slower.
+
+Write it when the VOP is enabled, so that it is back after hibernation.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/arch/arm/boot/dts/rockchip/rk3128.dtsi b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+index bf63abe44..db34c8d99 100644
+--- a/arch/arm/boot/dts/rockchip/rk3128.dtsi
++++ b/arch/arm/boot/dts/rockchip/rk3128.dtsi
+@@ -336,6 +336,7 @@ vop: vop@1010e000 {
+ 		reset-names = "axi", "ahb",
+ 			      "dclk";
+ 		power-domains = <&power RK3128_PD_VIO>;
++		rockchip,qos = <&qos_lcdc>;
+ 		status = "disabled";
+ 
+ 		vop_out: port {
+diff --git a/drivers/gpu/drm/rockchip/rockchip_drm_vop.c b/drivers/gpu/drm/rockchip/rockchip_drm_vop.c
+index 1e9449d08..758ea9bc8 100644
+--- a/drivers/gpu/drm/rockchip/rockchip_drm_vop.c
++++ b/drivers/gpu/drm/rockchip/rockchip_drm_vop.c
+@@ -10,11 +10,13 @@
+ #include <linux/iopoll.h>
+ #include <linux/kernel.h>
+ #include <linux/log2.h>
++#include <linux/mfd/syscon.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/overflow.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
++#include <linux/regmap.h>
+ #include <linux/reset.h>
+ 
+ #include <drm/drm.h>
+@@ -42,6 +44,10 @@
+ #include "rockchip_drm_vop.h"
+ #include "rockchip_rgb.h"
+ 
++/* Interconnect QoS generator: priority when below and above the bandwidth */
++#define VOP_QOS_PRIORITY		0x08
++#define VOP_QOS_PRIORITY_LEVELS(h, l)	((h) << 2 | (l))
++
+ #define VOP_WIN_SET(vop, win, name, v) \
+ 		vop_reg_set(vop, &win->phy->name, win->base, ~0, v, #name)
+ #define VOP_SCL_SET(vop, win, name, v) \
+@@ -182,6 +188,9 @@ struct vop {
+ 	/* vop dclk reset */
+ 	struct reset_control *dclk_rst;
+ 
++	/* optional bus priority registers */
++	struct regmap *qos;
++
+ 	/* optional internal rgb encoder */
+ 	struct rockchip_rgb *rgb;
+ 
+@@ -684,6 +693,15 @@ static int vop_enable(struct drm_crtc *crtc, struct drm_crtc_state *old_state)
+ 
+ 	spin_unlock(&vop->reg_lock);
+ 
++	/*
++	 * A CPU core that fills memory keeps the DRAM busy for as long as the
++	 * fill takes. With equal priorities the line buffers run empty then,
++	 * and the rest of the picture is shown some lines too low.
++	 */
++	if (vop->qos)
++		regmap_write(vop->qos, VOP_QOS_PRIORITY,
++			     VOP_QOS_PRIORITY_LEVELS(2, 2));
++
+ 	/*
+ 	 * At here, vop clock & iommu is enable, R/W vop regs would be safe.
+ 	 */
+@@ -2248,6 +2266,11 @@ static int vop_bind(struct device *dev, struct device *master, void *data)
+ 			return PTR_ERR(vop->lut_regs);
+ 	}
+ 
++	vop->qos = syscon_regmap_lookup_by_phandle_optional(dev->of_node,
++							    "rockchip,qos");
++	if (IS_ERR(vop->qos))
++		return PTR_ERR(vop->qos);
++
+ 	vop->regsbak = devm_kzalloc(dev, vop->len, GFP_KERNEL);
+ 	if (!vop->regsbak)
+ 		return -ENOMEM;

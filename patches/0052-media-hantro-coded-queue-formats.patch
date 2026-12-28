@@ -1,0 +1,24 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] media: hantro: reject raw formats on the coded queue
+
+hantro_try_fmt() accepts any known format on either queue. With NV12 on the
+OUTPUT queue of a decoder, starting the stream looks up codec_ops[] with
+HANTRO_MODE_NONE, that is index -1, and calls through what it finds there.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/verisilicon/hantro_v4l2.c b/drivers/media/platform/verisilicon/hantro_v4l2.c
+index dd169a763..7660f3f36 100644
+--- a/drivers/media/platform/verisilicon/hantro_v4l2.c
++++ b/drivers/media/platform/verisilicon/hantro_v4l2.c
+@@ -344,7 +344,9 @@ static int hantro_try_fmt(const struct hantro_ctx *ctx,
+ 	vpu_debug(4, "trying format %p4cc\n", &pix_mp->pixelformat);
+ 
+ 	fmt = hantro_find_format(ctx, pix_mp->pixelformat);
+-	if (!fmt || (fmt->jpeg_only && !hantro_is_jpeg_dec(ctx))) {
++	/* A raw format on the coded side would index codec_ops[] with -1 */
++	if (!fmt || (fmt->jpeg_only && !hantro_is_jpeg_dec(ctx)) ||
++	    coded != (fmt->codec_mode != HANTRO_MODE_NONE)) {
+ 		fmt = hantro_get_default_fmt(ctx, coded, HANTRO_DEFAULT_BIT_DEPTH, HANTRO_AUTO_POSTPROC);
+ 		pix_mp->pixelformat = fmt->fourcc;
+ 	}

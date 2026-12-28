@@ -1,0 +1,972 @@
+From: yasoteien <263659156+yasoteien@users.noreply.github.com>
+Subject: [PATCH] misc: rockchip: add a driver for the RGA1 2D blitter of RK3128
+
+The RGA of the RK3128 is the first generation, which the V4L2 driver for the
+RGA2 does not support. It copies, scales, blends and converts between RGB and
+YUV, also within one buffer, which does not fit the V4L2 mem2mem model.
+
+/dev/rga1 takes dma-buf handles. The driver checks every rectangle against
+the size of its buffer before it starts the hardware.
+
+Signed-off-by: yasoteien <263659156+yasoteien@users.noreply.github.com>
+---
+diff --git a/drivers/media/platform/rockchip/Kconfig b/drivers/media/platform/rockchip/Kconfig
+index f25230328..cb2d46a6f 100644
+--- a/drivers/media/platform/rockchip/Kconfig
++++ b/drivers/media/platform/rockchip/Kconfig
+@@ -8,6 +8,7 @@ config VIDEO_ROCKCHIP_RK3128_VCODEC
+ 	select MFD_SYSCON
+ 
+ source "drivers/media/platform/rockchip/rga/Kconfig"
++source "drivers/media/platform/rockchip/rga1/Kconfig"
+ source "drivers/media/platform/rockchip/rkcif/Kconfig"
+ source "drivers/media/platform/rockchip/rkisp1/Kconfig"
+ source "drivers/media/platform/rockchip/rkvdec/Kconfig"
+diff --git a/drivers/media/platform/rockchip/Makefile b/drivers/media/platform/rockchip/Makefile
+index f2c2aa906..540a84b99 100644
+--- a/drivers/media/platform/rockchip/Makefile
++++ b/drivers/media/platform/rockchip/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ obj-y += rga/
++obj-y += rga1/
+ obj-y += rkcif/
+ obj-y += rkisp1/
+ obj-y += rkvdec/
+diff --git a/drivers/media/platform/rockchip/rga1/Kconfig b/drivers/media/platform/rockchip/rga1/Kconfig
+new file mode 100644
+index 000000000..601574125
+--- /dev/null
++++ b/drivers/media/platform/rockchip/rga1/Kconfig
+@@ -0,0 +1,9 @@
++# SPDX-License-Identifier: GPL-2.0-only
++config ROCKCHIP_RGA1
++	tristate "Rockchip RK3128 RGA1 2D blitter"
++	depends on ARCH_ROCKCHIP || COMPILE_TEST
++	select DMA_SHARED_BUFFER
++	help
++	  Copy, scale, convert, blend and fill rectangles in dma-bufs through
++	  /dev/rga1. The V4L2 driver (VIDEO_ROCKCHIP_RGA) covers the later
++	  RGA2 and RGA3 blocks only.
+diff --git a/drivers/media/platform/rockchip/rga1/Makefile b/drivers/media/platform/rockchip/rga1/Makefile
+new file mode 100644
+index 000000000..09c952d76
+--- /dev/null
++++ b/drivers/media/platform/rockchip/rga1/Makefile
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: GPL-2.0-only
++obj-$(CONFIG_ROCKCHIP_RGA1) += rk_rga1.o
+diff --git a/drivers/media/platform/rockchip/rga1/rk_rga1.c b/drivers/media/platform/rockchip/rga1/rk_rga1.c
+new file mode 100644
+index 000000000..8459961da
+--- /dev/null
++++ b/drivers/media/platform/rockchip/rga1/rk_rga1.c
+@@ -0,0 +1,820 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Rockchip RK3128 RGA1 2D blitter
++ *
++ * The register layout follows drivers/video/rockchip/rga (GPLv2) of the
++ * Rockchip 4.4 tree. All buffers are dma-bufs that must be contiguous: the
++ * MMU built into the block is not used. Jobs are synchronous; a job is a list
++ * of up to RGA1_MAX_OPS commands which the block fetches by itself.
++ */
++#include <linux/clk.h>
++#include <linux/completion.h>
++#include <linux/delay.h>
++#include <linux/dma-buf.h>
++#include <linux/dma-mapping.h>
++#include <linux/dma-resv.h>
++#include <linux/interrupt.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/ktime.h>
++#include <linux/miscdevice.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/pm_runtime.h>
++#include <linux/slab.h>
++#include <linux/uaccess.h>
++#include <linux/xarray.h>
++#include <drm/drm_fourcc.h>
++#include <uapi/linux/rk_rga1.h>
++
++#define RGA_SYS_CTRL	0x000
++#define RGA_CMD_CTRL	0x004
++#define RGA_CMD_ADDR	0x008
++#define RGA_STATUS	0x00c
++#define RGA_INT		0x010
++#define RGA_VERSION	0x028
++#define RGA_MMU_CTRL	0x168
++
++#define RGA_INT_EN	(7 << 8)	/* error, MMU, all commands done */
++#define RGA_INT_CLEAR	(0xf << 4)
++#define RGA_INT_DONE	BIT(2)
++#define RGA_INT_ERR	(3 << 0)
++
++#define CMD_WORDS	32
++#define CMD_MAX		(RGA1_MAX_OPS * 2)	/* a glyph may need a palette load in front */
++#define LUT_BYTES	1024
++#define CMD_BYTES	(CMD_MAX * CMD_WORDS * 4)
++
++/* Word index in a command, i.e. the register offset - 0x100 */
++#define R(off)		(((off) - 0x100) / 4)
++#define MODE_CTRL	R(0x100)
++#define SRC_Y		R(0x104)
++#define SRC_UV		R(0x108)
++#define SRC_VIR		R(0x110)
++#define SRC_ACT		R(0x114)
++#define SRC_X_PARA	R(0x118)
++#define SRC_Y_PARA	R(0x11c)
++#define SRC_TILE_X	R(0x120)
++#define SRC_TILE_Y	R(0x124)
++#define SRC_TILE_H	R(0x128)
++#define SRC_TILE_V	R(0x12c)
++#define SRC_BG		R(0x138)
++#define SRC_FG		R(0x13c)
++#define DST_MST		R(0x14c)	/* also the palette address */
++#define DST_VIR		R(0x150)
++#define DST_CTR		R(0x154)
++#define ALPHA_CON	R(0x158)
++#define YUV_OUT		R(0x170)
++#define DST_UV		R(0x174)
++
++#define MODE_COPY	0
++#define MODE_PALETTE	1
++#define MODE_FILL	2
++#define MODE_LOAD_LUT	6
++#define MODE_SRC_PACK	BIT(3)
++#define MODE_SRC_FMT(x)	((x) << 4)
++#define MODE_SRC_RB	BIT(8)
++#define MODE_SRC_UV	BIT(10)
++#define MODE_CSC(x)	((x) << 11)
++#define MODE_TILE	BIT(18)
++#define MODE_BILINEAR	BIT(20)
++#define MODE_DST_FMT(x)	((x) << 23)
++#define MODE_DST_PACK	BIT(25)
++#define MODE_DST_RB	BIT(26)
++#define MODE_LUT_ENDIAN	BIT(28)
++
++/* 1bpp, leftmost pixel in the top bit of the first byte; 1 takes SRC_BG and 0 takes SRC_FG */
++#define MODE_SRC_1BPP	(MODE_SRC_FMT(8) | MODE_LUT_ENDIAN)
++#define MODE_SRC_8BPP	MODE_SRC_FMT(3)
++
++#define ALPHA_EN	BIT(0)
++#define ALPHA_PIXEL	(1 << 2)	/* neither: the global value */
++#define ALPHA_BOTH	(2 << 2)
++#define ALPHA_SRC_OVER	(3 << 4 | BIT(16))	/* Porter-Duff, premultiplied source */
++#define ALPHA_VALUE(x)	((x) << 8)
++#define ALPHA_ACCURATE	BIT(28)
++#define ALPHA_DITHER	BIT(29)
++
++struct rga1 {
++	struct miscdevice misc;
++	struct device *dev;
++	void __iomem *regs;
++	struct clk *clk[2];
++	struct mutex lock;	/* one job at a time */
++	struct completion done;
++	u32 irq_status;
++	u32 *cmd;
++	dma_addr_t cmd_dma;
++	unsigned int ncmd;
++	u32 *lut;
++	dma_addr_t lut_dma;
++	u32 lut_key[3];		/* what the loaded palette was made of */
++	bool lut_valid;
++};
++
++struct rga1_buf {
++	struct dma_buf *dbuf;
++	struct dma_buf_attachment *att;
++	struct sg_table *sgt;
++	dma_addr_t dma;
++	size_t size;
++	bool writable;
++};
++
++struct rga1_ctx {
++	struct rga1 *rga;
++	struct mutex lock;	/* protects bufs against a running job */
++	struct xarray bufs;
++};
++
++static irqreturn_t rga1_irq(int irq, void *data)
++{
++	struct rga1 *rga = data;
++	u32 st;
++
++	if (pm_runtime_get_if_active(rga->dev) <= 0)
++		return IRQ_NONE;
++	st = readl(rga->regs + RGA_INT);
++	if (st & 0xf) {
++		writel(RGA_INT_EN | RGA_INT_CLEAR, rga->regs + RGA_INT);
++		rga->irq_status = st;
++		complete(&rga->done);
++	}
++	pm_runtime_put_autosuspend(rga->dev);
++	return st & 0xf ? IRQ_HANDLED : IRQ_NONE;
++}
++
++static int rga1_reset(struct rga1 *rga)
++{
++	u32 v;
++
++	writel(1, rga->regs + RGA_SYS_CTRL);
++	return readl_poll_timeout(rga->regs + RGA_SYS_CTRL, v, !(v & 1), 1, 1000);
++}
++
++/* Run the commands already written to rga->cmd. Called with rga->lock held. */
++static int rga1_start(struct rga1 *rga, unsigned int count, u64 *ns)
++{
++	ktime_t t0;
++	int ret;
++
++	ret = pm_runtime_resume_and_get(rga->dev);
++	if (ret)
++		return ret;
++	ret = rga1_reset(rga);
++	if (ret)
++		goto stuck;
++	writel(0, rga->regs + RGA_SYS_CTRL);
++	writel(0, rga->regs + RGA_MMU_CTRL);
++	writel(RGA_INT_EN | RGA_INT_CLEAR, rga->regs + RGA_INT);
++	writel(rga->cmd_dma, rga->regs + RGA_CMD_ADDR);
++	writel(BIT(2) | BIT(3), rga->regs + RGA_SYS_CTRL);
++	reinit_completion(&rga->done);
++	rga->irq_status = 0;
++	t0 = ktime_get();
++	writel((count - 1) << 3 | BIT(0), rga->regs + RGA_CMD_CTRL);
++	if (!wait_for_completion_timeout(&rga->done, 2 * HZ)) {
++		dev_err_ratelimited(rga->dev, "timeout, int %08x status %08x\n",
++				    readl(rga->regs + RGA_INT), readl(rga->regs + RGA_STATUS));
++		ret = -ETIMEDOUT;
++	} else if (rga->irq_status & RGA_INT_ERR) {
++		dev_err_ratelimited(rga->dev, "error, int %08x\n", rga->irq_status);
++		ret = -EIO;
++	}
++	*ns = ktime_to_ns(ktime_sub(ktime_get(), t0));
++	if (ret && rga1_reset(rga))
++		goto stuck;
++	pm_runtime_put_autosuspend(rga->dev);
++	return ret;
++
++stuck:
++	/* It may still be writing. Stop its clocks before the buffers can go away */
++	dev_err_ratelimited(rga->dev, "reset failed\n");
++	pm_runtime_put_sync_suspend(rga->dev);
++	return ret;
++}
++
++static void rga1_buf_put(struct rga1_buf *b)
++{
++	dma_buf_unmap_attachment_unlocked(b->att, b->sgt, DMA_BIDIRECTIONAL);
++	dma_buf_detach(b->dbuf, b->att);
++	dma_buf_put(b->dbuf);
++	kfree(b);
++}
++
++static int rga1_import(struct rga1_ctx *ctx, struct rga1_import *arg)
++{
++	struct scatterlist *sg;
++	struct rga1_buf *b;
++	dma_addr_t next;
++	int ret, i;
++
++	b = kzalloc(sizeof(*b), GFP_KERNEL);
++	if (!b)
++		return -ENOMEM;
++	b->dbuf = dma_buf_get(arg->fd);
++	if (IS_ERR(b->dbuf)) {
++		ret = PTR_ERR(b->dbuf);
++		goto err_free;
++	}
++	b->att = dma_buf_attach(b->dbuf, ctx->rga->dev);
++	if (IS_ERR(b->att)) {
++		ret = PTR_ERR(b->att);
++		goto err_put;
++	}
++	b->sgt = dma_buf_map_attachment_unlocked(b->att, DMA_BIDIRECTIONAL);
++	if (IS_ERR(b->sgt)) {
++		ret = PTR_ERR(b->sgt);
++		goto err_detach;
++	}
++	b->dma = next = sg_dma_address(b->sgt->sgl);
++	for_each_sgtable_dma_sg(b->sgt, sg, i) {
++		if (sg_dma_address(sg) != next) {
++			ret = -EINVAL;
++			goto err_unmap;
++		}
++		next += sg_dma_len(sg);
++	}
++	b->size = min_t(size_t, next - b->dma, b->dbuf->size);
++	b->writable = b->dbuf->file->f_mode & FMODE_WRITE;
++	arg->size = b->size;	/* another thread may release b once it has a handle */
++	ret = xa_alloc(&ctx->bufs, &arg->handle, b, XA_LIMIT(1, 256), GFP_KERNEL);
++	if (ret)
++		goto err_unmap;
++	return 0;
++
++err_unmap:
++	dma_buf_unmap_attachment_unlocked(b->att, b->sgt, DMA_BIDIRECTIONAL);
++err_detach:
++	dma_buf_detach(b->dbuf, b->att);
++err_put:
++	dma_buf_put(b->dbuf);
++err_free:
++	kfree(b);
++	return ret;
++}
++
++struct rga1_fmt {
++	u32 drm;
++	u8 hw, cpp;
++	bool pack, rb, yuv, uv_swap;
++	u8 vsub;
++};
++
++static const struct rga1_fmt rga1_fmts[] = {
++	{ DRM_FORMAT_XRGB8888, 0, 4, .rb = true },
++	{ DRM_FORMAT_ARGB8888, 0, 4, .rb = true },
++	{ DRM_FORMAT_XBGR8888, 0, 4 },
++	{ DRM_FORMAT_ABGR8888, 0, 4 },
++	{ DRM_FORMAT_RGB888, 0, 3, .pack = true, .rb = true },
++	{ DRM_FORMAT_BGR888, 0, 3, .pack = true },
++	{ DRM_FORMAT_RGB565, 1, 2 },
++	{ DRM_FORMAT_NV12, 6, 1, .yuv = true, .vsub = 2 },
++	{ DRM_FORMAT_NV21, 6, 1, .yuv = true, .vsub = 2, .uv_swap = true },
++	{ DRM_FORMAT_NV16, 4, 1, .yuv = true, .vsub = 1 },
++	{ DRM_FORMAT_NV61, 4, 1, .yuv = true, .vsub = 1, .uv_swap = true },
++};
++
++static const struct rga1_fmt *rga1_find_fmt(u32 drm)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(rga1_fmts); i++)
++		if (rga1_fmts[i].drm == drm)
++			return &rga1_fmts[i];
++	return NULL;
++}
++
++/* Every byte of the rectangle must lie inside the buffer */
++static bool rga1_inside(const struct rga1_buf *b, u64 off, u32 stride, u32 rows, u32 row_bytes)
++{
++	return row_bytes <= stride && off + (u64)(rows - 1) * stride + row_bytes <= b->size;
++}
++
++static int rga1_plane(struct rga1_ctx *ctx, const struct rga1_surf *s, const struct rga1_fmt *f,
++		      bool write, u32 x, u32 y, u32 w, u32 h, u32 *addr, u32 *uv)
++{
++	struct rga1_buf *b = xa_load(&ctx->bufs, s->handle);
++	u64 off;
++
++	if (!b || !s->stride || s->stride & 3 || s->stride / 4 > 0xffff || s->pad)
++		return -EINVAL;
++	if (write && !b->writable)
++		return -EACCES;
++	/* offset + row 0 up to the last row, with the pixels left of x included in the row */
++	if (!rga1_inside(b, (u64)s->offset + (u64)y * s->stride, s->stride, h, (x + w) * f->cpp))
++		return -EINVAL;
++	off = (u64)s->offset + (u64)y * s->stride + x * f->cpp;
++	*addr = b->dma + off;
++	*uv = 0;
++	if (!f->yuv)
++		return 0;
++	if ((x | y | w | h) & 1)
++		return -EINVAL;
++	if (!rga1_inside(b, (u64)s->offset_uv + (u64)(y / f->vsub) * s->stride, s->stride,
++			 h / f->vsub, x + w))
++		return -EINVAL;
++	*uv = b->dma + s->offset_uv + (y / f->vsub) * s->stride + x;
++	return 0;
++}
++
++/* ARGB8888 to the order of the block, with red in the low byte */
++static u32 rga1_color(u32 c)
++{
++	return (c & 0xff00ff00) | (c >> 16 & 0xff) | (c & 0xff) << 16;
++}
++
++static u32 rga1_mix(u32 a, u32 b, u32 n)	/* a * n + b * (255 - n) */
++{
++	u32 r = 0;
++	int i;
++
++	for (i = 0; i < 32; i += 8)
++		r |= DIV_ROUND_CLOSEST((a >> i & 0xff) * n + (b >> i & 0xff) * (255 - n), 255) << i;
++	return r;
++}
++
++static u32 *rga1_next(struct rga1 *rga)
++{
++	u32 *c = rga->cmd + rga->ncmd++ * CMD_WORDS;
++
++	memset(c, 0, CMD_WORDS * 4);
++	return c;
++}
++
++static int rga1_flush(struct rga1 *rga, u64 *ns)
++{
++	u64 t = 0;
++	int ret = 0;
++
++	if (rga->ncmd)
++		ret = rga1_start(rga, rga->ncmd, &t);
++	*ns += t;
++	rga->ncmd = 0;
++	return ret;
++}
++
++/*
++ * 8bpp goes through the palette: entry i is the colour with coverage i. Loading
++ * the palette behind another command in the same list fails now and then with
++ * an error interrupt, so start a new list.
++ */
++static int rga1_load_lut(struct rga1 *rga, const struct rga1_op *op, u64 *ns)
++{
++	u32 key[3] = { op->color, op->flags & RGA1_F_OPAQUE ? op->color2 : 0,
++		       op->flags & RGA1_F_OPAQUE };
++	unsigned int i;
++	u32 *c;
++	int ret;
++
++	if (rga->lut_valid && !memcmp(key, rga->lut_key, sizeof(key)))
++		return 0;
++	ret = rga1_flush(rga, ns);
++	if (ret)
++		return ret;
++	for (i = 0; i < 256; i++) {
++		if (op->flags & RGA1_F_OPAQUE)
++			rga->lut[i] = rga1_color(rga1_mix(op->color, op->color2, i));
++		else
++			rga->lut[i] = (rga1_color(op->color) & 0xffffff) |
++				      DIV_ROUND_CLOSEST((op->color >> 24) * i, 255) << 24;
++	}
++	c = rga1_next(rga);
++	c[MODE_CTRL] = MODE_LOAD_LUT | MODE_SRC_8BPP;
++	c[DST_MST] = rga->lut_dma;
++	c[DST_CTR] = 255;
++	memcpy(rga->lut_key, key, sizeof(key));
++	rga->lut_valid = true;
++	return 0;
++}
++
++static int rga1_build(struct rga1_ctx *ctx, const struct rga1_op *op, u64 *ns)
++{
++	static const u32 allowed[RGA1_TYPES] = {
++		[RGA1_COPY] = RGA1_F_BILINEAR | RGA1_F_BLEND | RGA1_F_PREMUL | RGA1_F_ALPHA |
++			      RGA1_F_BT709 | RGA1_F_FULL | RGA1_F_DITHER,
++		[RGA1_FILL] = RGA1_F_BLEND,
++		[RGA1_GLYPH] = RGA1_F_OPAQUE,
++	};
++	const struct rga1_fmt *sf = NULL, *df = rga1_find_fmt(op->dst.format);
++	u32 daddr, duv, saddr = 0, suv = 0, mode, alpha = 0, fg = 0, bg = 0, *c;
++	bool scaled = false;
++	int ret;
++
++	if (op->type >= RGA1_TYPES || op->flags & ~allowed[op->type] || op->pad || op->alpha > 255)
++		return -EINVAL;
++	if (!df || (df->yuv && df->vsub != 2) || !op->dw || !op->dh || op->dw > 2048 || op->dh > 2048)
++		return -EINVAL;
++	ret = rga1_plane(ctx, &op->dst, df, true, op->dx, op->dy, op->dw, op->dh, &daddr, &duv);
++	if (ret)
++		return ret;
++	if (df->yuv && (op->type != RGA1_COPY || op->flags & (RGA1_F_BLEND | RGA1_F_ALPHA)))
++		return -EINVAL;
++	mode = MODE_DST_FMT(df->yuv ? 0 : df->hw) | (df->pack ? MODE_DST_PACK : 0) |
++	       (df->rb ? MODE_DST_RB : 0);
++
++	if (op->type == RGA1_COPY) {
++		sf = rga1_find_fmt(op->src.format);
++		if (!sf || !op->sw || !op->sh || op->sw > 8192 || op->sh > 8192)
++			return -EINVAL;
++		ret = rga1_plane(ctx, &op->src, sf, false, op->sx, op->sy, op->sw, op->sh, &saddr, &suv);
++		if (ret)
++			return ret;
++		scaled = op->sw != op->dw || op->sh != op->dh;
++		if (op->sw > 2 * op->dw || op->sh > 2 * op->dh ||
++		    op->dw > 32 * op->sw || op->dh > 32 * op->sh)
++			return -EINVAL;
++		if (op->flags & RGA1_F_PREMUL &&
++		    (op->flags & (RGA1_F_BLEND | RGA1_F_ALPHA)) != RGA1_F_BLEND)
++			return -EINVAL;	/* the block would not scale the colours */
++		if (df->yuv && op->flags & RGA1_F_BT709)
++			return -EINVAL;
++		if (sf->yuv && df->yuv)
++			return -EINVAL;
++		mode |= MODE_COPY | MODE_SRC_FMT(sf->hw) | (sf->pack ? MODE_SRC_PACK : 0) |
++			(sf->rb ? MODE_SRC_RB : 0) | (sf->uv_swap ? MODE_SRC_UV : 0) |
++			MODE_CSC(op->flags & RGA1_F_FULL ? 1 : op->flags & RGA1_F_BT709 ? 2 : 0);
++		if (op->flags & (RGA1_F_BLEND | RGA1_F_ALPHA)) {
++			alpha = ALPHA_EN | ALPHA_ACCURATE;
++			if (op->flags & RGA1_F_BLEND)
++				alpha |= op->flags & RGA1_F_ALPHA ? ALPHA_BOTH : ALPHA_PIXEL;
++			if (op->flags & RGA1_F_ALPHA)
++				alpha |= ALPHA_VALUE(op->alpha);
++			if (op->flags & RGA1_F_PREMUL)
++				alpha |= ALPHA_SRC_OVER;
++		}
++		if (op->flags & RGA1_F_DITHER)
++			alpha |= ALPHA_DITHER;
++	} else if (op->type == RGA1_FILL) {
++		mode |= MODE_FILL;
++		fg = op->color;
++		if (op->flags & RGA1_F_BLEND)
++			alpha = ALPHA_EN | ALPHA_PIXEL | ALPHA_ACCURATE;
++	} else {
++		bool r1 = op->src.format == DRM_FORMAT_R1;
++		struct rga1_buf *b = xa_load(&ctx->bufs, op->src.handle);
++		u32 row = r1 ? DIV_ROUND_UP(op->sx + op->dw, 8) : round_up(op->sx + op->dw, 8);
++		u64 off = (u64)op->src.offset + (u64)op->sy * op->src.stride;
++
++		if ((!r1 && op->src.format != DRM_FORMAT_R8) || op->sx & 7 ||
++		    op->sw != op->dw || op->sh != op->dh || !b || op->src.pad ||
++		    !op->src.stride || op->src.stride & 3 || op->src.stride / 4 > 0xffff ||
++		    !rga1_inside(b, off, op->src.stride, op->dh, row))
++			return -EINVAL;
++		saddr = b->dma + off + (r1 ? op->sx / 8 : op->sx);
++		mode |= MODE_PALETTE | (r1 ? MODE_SRC_1BPP : MODE_SRC_8BPP);
++		if (!(op->flags & RGA1_F_OPAQUE))
++			alpha = ALPHA_EN | ALPHA_PIXEL | ALPHA_ACCURATE;
++		if (r1) {
++			fg = op->flags & RGA1_F_OPAQUE ? op->color2 : 0;
++			bg = op->color;
++		} else {
++			ret = rga1_load_lut(ctx->rga, op, ns);
++			if (ret)
++				return ret;
++		}
++	}
++
++	c = rga1_next(ctx->rga);
++	c[SRC_Y] = saddr;
++	c[SRC_UV] = suv;
++	if (op->type != RGA1_FILL) {
++		c[SRC_VIR] = op->src.stride / 4 | op->sh << 16;
++		/*
++		 * With 8bpp the block fetches twice the width given here and hands
++		 * what is left over to the next line, so ask for half of it.
++		 */
++		if (op->type == RGA1_GLYPH && op->src.format == DRM_FORMAT_R8)
++			c[SRC_ACT] = (DIV_ROUND_UP(op->sw, 2) - 1) | (op->sh - 1) << 16;
++		else
++			c[SRC_ACT] = (op->sw - 1) | (op->sh - 1) << 16;
++		c[SRC_X_PARA] = ((u32)op->sw << 14) / op->dw;
++		c[SRC_Y_PARA] = ((u32)op->sh << 14) / op->dh << 16;
++	}
++	c[SRC_BG] = rga1_color(bg);
++	c[SRC_FG] = rga1_color(fg);
++	if (scaled) {
++		/*
++		 * Line by line fetching is 1:1 only; scaling works on tiles of 8x8
++		 * destination pixels. Start half a step in, so that pixel centres
++		 * map to pixel centres (1/8 pixel units).
++		 */
++		u64 x = div_u64((u64)op->sw << 32, op->dw), y = div_u64((u64)op->sh << 32, op->dh);
++		int px = (int)(x >> 30) - 4, py = (int)(y >> 30) - 4;
++
++		mode |= MODE_TILE;
++		if (op->flags & RGA1_F_BILINEAR)
++			mode |= MODE_BILINEAR;
++		c[SRC_TILE_X] = (px & 0xffff) | (u32)((7 * x) >> 21) << 16;
++		c[SRC_TILE_Y] = (py & 0xffff) | (u32)((7 * y) >> 21) << 16;
++		c[SRC_TILE_H] = (u32)((8 * x) >> 22) & 0xffff;
++		c[SRC_TILE_V] = (u32)((8 * y) >> 22) << 16;
++	}
++	c[MODE_CTRL] = mode;
++	c[DST_MST] = daddr;
++	c[DST_VIR] = op->dst.stride / 4;
++	c[DST_CTR] = (op->dw - 1) | (op->dh - 1) << 16 | 3 << 28;
++	c[ALPHA_CON] = alpha;
++	if (df->yuv) {
++		c[DST_UV] = duv;
++		c[YUV_OUT] = BIT(0) | BIT(1) | (df->uv_swap ? BIT(3) : 0) |
++			     (op->flags & RGA1_F_FULL ? 1 : 2) << 4;	/* BT.601 */
++	}
++	return 0;
++}
++
++/* Wait for the GPU or others that still write to (or read from) the buffers */
++static int rga1_wait_fences(struct rga1_ctx *ctx, const struct rga1_op *ops, unsigned int n)
++{
++	unsigned int i;
++	long ret;
++	int k;
++
++	for (i = 0; i < n; i++) {
++		for (k = 0; k < 2; k++) {
++			struct rga1_buf *b = xa_load(&ctx->bufs, k ? ops[i].dst.handle : ops[i].src.handle);
++
++			if (!b || dma_resv_test_signaled(b->dbuf->resv, dma_resv_usage_rw(k)))
++				continue;
++			ret = dma_resv_wait_timeout(b->dbuf->resv, dma_resv_usage_rw(k), true, HZ);
++			if (ret <= 0)
++				return ret ? ret : -ETIMEDOUT;
++		}
++	}
++	return 0;
++}
++
++static int rga1_run(struct rga1_ctx *ctx, struct rga1_run *run)
++{
++	struct rga1 *rga = ctx->rga;
++	struct rga1_op *ops;
++	unsigned int i;
++	u64 px = 0;
++	int ret;
++
++	run->hw_ns = 0;
++	if (!run->count || run->count > RGA1_MAX_OPS || run->flags)
++		return -EINVAL;
++	ops = memdup_array_user(u64_to_user_ptr(run->ops), run->count, sizeof(*ops));
++	if (IS_ERR(ops))
++		return PTR_ERR(ops);
++	/* Keep a run far below the timeout: a late reset hits a block that still writes */
++	for (i = 0; i < run->count; i++)
++		px += max((u32)ops[i].dw * ops[i].dh, ops[i].type == RGA1_COPY ? (u32)ops[i].sw * ops[i].sh : 0);
++	if (px > RGA1_MAX_PIXELS) {
++		ret = -E2BIG;
++		goto out;
++	}
++	ret = rga1_wait_fences(ctx, ops, run->count);
++	if (ret)
++		goto out;
++	ret = mutex_lock_interruptible(&rga->lock);
++	if (ret)
++		goto out;
++	rga->ncmd = 0;
++	rga->lut_valid = false;	/* another user may have loaded theirs */
++	for (i = 0; i < run->count && !ret; i++)
++		ret = rga1_build(ctx, &ops[i], &run->hw_ns);
++	if (!ret)
++		ret = rga1_flush(rga, &run->hw_ns);
++	mutex_unlock(&rga->lock);
++out:
++	kfree(ops);
++	return ret;
++}
++
++
++static long rga1_ioctl(struct file *file, unsigned int cmd, unsigned long p)
++{
++	struct rga1_ctx *ctx = file->private_data;
++	void __user *arg = (void __user *)p;
++	int ret;
++
++	switch (cmd) {
++	case RGA1_IOC_IMPORT: {
++		struct rga1_import a;
++
++		if (copy_from_user(&a, arg, sizeof(a)))
++			return -EFAULT;
++		ret = rga1_import(ctx, &a);
++		if (!ret && copy_to_user(arg, &a, sizeof(a)))
++			return -EFAULT;
++		return ret;
++	}
++	case RGA1_IOC_RELEASE: {
++		struct rga1_buf *b;
++		u32 h;
++
++		if (get_user(h, (u32 __user *)arg))
++			return -EFAULT;
++		mutex_lock(&ctx->lock);
++		b = xa_erase(&ctx->bufs, h);
++		mutex_unlock(&ctx->lock);
++		if (!b)
++			return -ENOENT;
++		rga1_buf_put(b);
++		return 0;
++	}
++	case RGA1_IOC_RUN: {
++		struct rga1_run r;
++
++		if (copy_from_user(&r, arg, sizeof(r)))
++			return -EFAULT;
++		mutex_lock(&ctx->lock);
++		ret = rga1_run(ctx, &r);
++		mutex_unlock(&ctx->lock);
++		if (copy_to_user(arg, &r, sizeof(r)))
++			return -EFAULT;
++		return ret;
++	}
++	default:
++		return -ENOTTY;
++	}
++}
++
++static int rga1_open(struct inode *inode, struct file *file)
++{
++	struct rga1 *rga = container_of(file->private_data, struct rga1, misc);
++	struct rga1_ctx *ctx = kzalloc(sizeof(*ctx), GFP_KERNEL);
++
++	if (!ctx)
++		return -ENOMEM;
++	ctx->rga = rga;
++	mutex_init(&ctx->lock);
++	xa_init_flags(&ctx->bufs, XA_FLAGS_ALLOC1);
++	file->private_data = ctx;
++	return 0;
++}
++
++static int rga1_release(struct inode *inode, struct file *file)
++{
++	struct rga1_ctx *ctx = file->private_data;
++	struct rga1_buf *b;
++	unsigned long i;
++
++	xa_for_each(&ctx->bufs, i, b)
++		rga1_buf_put(b);
++	xa_destroy(&ctx->bufs);
++	kfree(ctx);
++	return 0;
++}
++
++static const struct file_operations rga1_fops = {
++	.owner = THIS_MODULE,
++	.open = rga1_open,
++	.release = rga1_release,
++	.unlocked_ioctl = rga1_ioctl,
++	.compat_ioctl = compat_ptr_ioctl,
++};
++
++static int rga1_runtime_suspend(struct device *dev)
++{
++	struct rga1 *rga = dev_get_drvdata(dev);
++	int i;
++
++	for (i = ARRAY_SIZE(rga->clk) - 1; i >= 0; i--)
++		clk_disable_unprepare(rga->clk[i]);
++	return 0;
++}
++
++static int rga1_runtime_resume(struct device *dev)
++{
++	struct rga1 *rga = dev_get_drvdata(dev);
++	int i, ret;
++
++	for (i = 0; i < ARRAY_SIZE(rga->clk); i++) {
++		ret = clk_prepare_enable(rga->clk[i]);
++		if (ret) {
++			while (i--)
++				clk_disable_unprepare(rga->clk[i]);
++			return ret;
++		}
++	}
++	return 0;
++}
++
++/* System sleep: wait for the running job and keep new ones out until resume */
++static int rga1_suspend(struct device *dev)
++{
++	struct rga1 *rga = dev_get_drvdata(dev);
++	int ret;
++
++	mutex_lock(&rga->lock);
++	ret = pm_runtime_force_suspend(dev);
++	if (ret)
++		mutex_unlock(&rga->lock);
++	return ret;
++}
++
++static int rga1_resume(struct device *dev)
++{
++	struct rga1 *rga = dev_get_drvdata(dev);
++	int ret = pm_runtime_force_resume(dev);
++
++	mutex_unlock(&rga->lock);
++	return ret;
++}
++
++static const struct dev_pm_ops rga1_pm_ops = {
++	RUNTIME_PM_OPS(rga1_runtime_suspend, rga1_runtime_resume, NULL)
++	SYSTEM_SLEEP_PM_OPS(rga1_suspend, rga1_resume)
++};
++
++static int rga1_probe(struct platform_device *pdev)
++{
++	static const char * const clks[] = { "aclk", "hclk" };
++	struct device *dev = &pdev->dev;
++	struct rga1 *rga;
++	int i, irq, ret;
++
++	rga = devm_kzalloc(dev, sizeof(*rga), GFP_KERNEL);
++	if (!rga)
++		return -ENOMEM;
++	rga->dev = dev;
++	mutex_init(&rga->lock);
++	init_completion(&rga->done);
++	platform_set_drvdata(pdev, rga);
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		return ret;
++	dma_set_max_seg_size(dev, UINT_MAX);
++	rga->regs = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(rga->regs))
++		return PTR_ERR(rga->regs);
++	irq = platform_get_irq(pdev, 0);
++	if (irq < 0)
++		return irq;
++	for (i = 0; i < ARRAY_SIZE(clks); i++) {
++		rga->clk[i] = devm_clk_get(dev, clks[i]);
++		if (IS_ERR(rga->clk[i]))
++			return PTR_ERR(rga->clk[i]);
++	}
++	rga->cmd = dmam_alloc_coherent(dev, CMD_BYTES, &rga->cmd_dma, GFP_KERNEL);
++	if (!rga->cmd)
++		return -ENOMEM;
++	rga->lut = dmam_alloc_coherent(dev, LUT_BYTES, &rga->lut_dma, GFP_KERNEL);
++	if (!rga->lut)
++		return -ENOMEM;
++	pm_runtime_set_autosuspend_delay(dev, 50);
++	pm_runtime_use_autosuspend(dev);
++	pm_runtime_enable(dev);
++	ret = request_irq(irq, rga1_irq, 0, "rga1", rga);
++	if (ret)
++		goto err_pm;
++	ret = pm_runtime_resume_and_get(dev);
++	if (ret)
++		goto err_irq;
++	dev_info(dev, "RGA1 version %08x, aclk %lu Hz\n",
++		 readl(rga->regs + RGA_VERSION), clk_get_rate(rga->clk[0]));
++	pm_runtime_put_autosuspend(dev);
++	rga->misc = (struct miscdevice){
++		.minor = MISC_DYNAMIC_MINOR, .name = "rga1", .mode = 0660,
++		.fops = &rga1_fops, .parent = dev,
++	};
++	ret = misc_register(&rga->misc);
++	if (ret)
++		goto err_irq;
++	return 0;
++
++err_irq:
++	free_irq(irq, rga);
++err_pm:
++	pm_runtime_dont_use_autosuspend(dev);
++	pm_runtime_disable(dev);
++	return ret;
++}
++
++static void rga1_remove(struct platform_device *pdev)
++{
++	struct rga1 *rga = platform_get_drvdata(pdev);
++
++	misc_deregister(&rga->misc);
++	pm_runtime_dont_use_autosuspend(rga->dev);
++	pm_runtime_force_suspend(rga->dev);
++	free_irq(platform_get_irq(pdev, 0), rga);
++}
++
++static const struct of_device_id rga1_of_match[] = {
++	{ .compatible = "rockchip,rk3128-rga" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, rga1_of_match);
++
++static struct platform_driver rga1_driver = {
++	.probe = rga1_probe,
++	.remove = rga1_remove,
++	.driver = {
++		.name = "rk-rga1",
++		.of_match_table = rga1_of_match,
++		.pm = pm_ptr(&rga1_pm_ops),
++		.suppress_bind_attrs = true,	/* open files keep using the device */
++	},
++};
++
++module_platform_driver(rga1_driver);
++
++MODULE_DESCRIPTION("Rockchip RK3128 RGA1 2D blitter");
++MODULE_LICENSE("GPL");
++MODULE_IMPORT_NS("DMA_BUF");
+diff --git a/include/uapi/linux/rk_rga1.h b/include/uapi/linux/rk_rga1.h
+new file mode 100644
+index 000000000..83105703e
+--- /dev/null
++++ b/include/uapi/linux/rk_rga1.h
+@@ -0,0 +1,82 @@
++/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
++/* /dev/rga1: the RGA1 2D blitter of the Rockchip RK3128 */
++#ifndef _UAPI_RK_RGA1_H
++#define _UAPI_RK_RGA1_H
++#include <linux/ioctl.h>
++#include <linux/types.h>
++
++/*
++ * Register a dma-buf once and use the handle for every job. EINVAL if the
++ * memory is not contiguous.
++ */
++struct rga1_import {
++	__s32 fd;
++	__u32 handle;		/* out */
++	__u64 size;		/* out */
++};
++
++/* One surface. The format is a DRM fourcc (drm_fourcc.h). */
++struct rga1_surf {
++	__u32 handle;
++	__u32 format;
++	__u32 stride;		/* bytes, a multiple of 4 */
++	__u32 offset;
++	__u32 offset_uv;	/* chroma of NV12 and the like */
++	__u32 pad;
++};
++
++enum rga1_type {
++	RGA1_COPY = 0,		/* copy, scale, convert, blend */
++	RGA1_FILL,		/* fill with color; with BLEND, blend it by its alpha */
++	RGA1_GLYPH,		/* draw a mask in color; src is R8 (coverage) or R1 (1 bpp) */
++	RGA1_TYPES
++};
++
++#define RGA1_F_BILINEAR		(1 << 0)	/* COPY: interpolate; nearest without it */
++#define RGA1_F_BLEND		(1 << 1)	/* COPY, FILL: blend by alpha, colours not premultiplied */
++#define RGA1_F_PREMUL		(1 << 2)	/* with BLEND: colours are premultiplied (GL, VOP) */
++#define RGA1_F_ALPHA		(1 << 3)	/* COPY: apply alpha (0..255), multiplied with BLEND */
++#define RGA1_F_OPAQUE		(1 << 4)	/* GLYPH: background in color2 instead of blending */
++#define RGA1_F_BT709		(1 << 5)	/* YUV is BT.709; BT.601 without it */
++#define RGA1_F_FULL		(1 << 6)	/* YUV is full range BT.601 (JPEG) */
++#define RGA1_F_DITHER		(1 << 7)	/* dither when writing RGB565 */
++
++/*
++ * Limits (EINVAL if not kept):
++ *  src formats: XRGB8888 ARGB8888 XBGR8888 ABGR8888 RGB888 BGR888 RGB565
++ *               NV12 NV21 NV16 NV61; R8 and R1 for GLYPH
++ *  dst formats: the RGB ones, NV12 and NV21
++ *  Up to 2048 pixels wide and high for dst, 8192 for src. Down to 1/2 and up
++ *  to 32 times the size.
++ *  x, y, width and height are even for YUV.
++ *  GLYPH: sx is a multiple of 8. R8 is stored from right to left within each
++ *  group of 8 pixels (pixel x is byte x ^ 7), and a line takes the width
++ *  rounded up to 8. In R1 the leftmost pixel is the top bit and 1 is color.
++ *  The dma-buf of dst must be writable (exported with DRM_RDWR or O_RDWR),
++ *  EACCES otherwise.
++ *  Blending keeps the alpha of dst; with PREMUL it becomes that of src.
++ */
++struct rga1_op {
++	__u32 type, flags;
++	struct rga1_surf src, dst;		/* FILL does not use src */
++	__u16 sx, sy, sw, sh;			/* source rectangle in pixels */
++	__u16 dx, dy, dw, dh;			/* destination; another size scales (COPY only) */
++	__u32 color, color2;			/* ARGB8888, not premultiplied */
++	__u32 alpha;
++	__u32 pad;				/* 0 */
++};
++
++#define RGA1_MAX_OPS 256
++#define RGA1_MAX_PIXELS (32 << 20)	/* per run, the larger side of each op; E2BIG above */
++struct rga1_run {
++	__u64 ops;		/* array of struct rga1_op, done in order */
++	__u32 count;		/* up to RGA1_MAX_OPS */
++	__u32 flags;		/* 0 */
++	__u64 hw_ns;		/* out: time the hardware was busy */
++};
++
++#define RGA1_IOC_IMPORT		_IOWR('G', 0x40, struct rga1_import)
++#define RGA1_IOC_RELEASE	_IOW('G', 0x41, __u32)
++#define RGA1_IOC_RUN		_IOWR('G', 0x42, struct rga1_run)	/* returns when done */
++
++#endif

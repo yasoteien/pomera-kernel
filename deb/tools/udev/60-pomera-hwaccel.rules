@@ -1,0 +1,3 @@
+# pomera-kernel-tools: 2D 画像処理のハードウェア（RGA、/dev/rga1）を、画面・動画と同じユーザー（video グループと、本体でログイン中のユーザー）が使えるようにする。
+# 動画デコーダー（/dev/video*・/dev/media*）と画面（/dev/dri/*）は、systemd 標準の udev ルールが同じ形で許可している。
+KERNEL=="rga1", SUBSYSTEM=="misc", GROUP="video", MODE="0660", TAG+="uaccess"

@@ -6,7 +6,7 @@
 #   bash build-deb.sh <版> <KRNL 12MiB> <modules.tgz> <RSCE 1MiB> [tools の版] [組み直しの番号]
 #   組み直しの番号: カーネルの版が同じまま中身（RSCE など）を替えた時に、パッケージの版を <版>+<番号> に上げる
 #   （例 6.18.60-st6+1。dpkg では 6.18.60-st6 より新しい。/usr/lib/pomera-kernel/ と /usr/lib/modules/ の名前は <版> のまま）。
-#   追従用のメタ（pomera-kernel）の版は、週 1 回の公開の日付 YYYY.MM.DD（2026-11-04 のユーザーの決定。
+#   追従用のメタ（pomera-kernel）の版は、週 1 回の公開の日付 YYYY.MM.DD（2026-11-04 に決定。
 #   CHANGELOG の見出し `## [YYYY.MM.DD] - YYYY-MM-DD` と同じ）。既定は組む日（日本時間）。同じ週の出し直しは
 #   POMERA_META_VER=2026.11.04.1 のように渡す。<版> の印は数字で始まる物（5jk）と英字の物（st6）が dpkg で
 #   思った順に並ばないので、メタの版には使わない。
@@ -61,7 +61,7 @@ fi
 tar -tzf "$TGZ" | grep -qv "^lib/modules/$V/\|^lib/modules/$V\$" && { echo "$TGZ に lib/modules/$V の外の物がある" >&2; exit 1; }
 true
 }
-# Maintainer: GitHub の noreply のアドレス（2026-11-04 のユーザーの決定。個人のアドレスは公開の物に書かない）。POMERA_MAINT で替えられる
+# Maintainer: GitHub の noreply のアドレス（2026-11-04 に決定。個人のアドレスは公開の物に書かない）。POMERA_MAINT で替えられる
 MAINT=${POMERA_MAINT:-yasoteien <263659156+yasoteien@users.noreply.github.com>}
 DATE=$(date -R)
 rm -rf work; mkdir -p work out
@@ -94,7 +94,9 @@ install -D -m 0644 tools/systemd/pomera-kernel-confirm.timer "$T/usr/lib/systemd
 install -D -m 0644 tools/systemd/systemd-hibernate.service.d/60-pomera-wireless.conf \
 	"$T/usr/lib/systemd/system/systemd-hibernate.service.d/60-pomera-wireless.conf"
 install -D -m 0644 tools/udev/60-pomera-usb-hub.rules "$T/usr/lib/udev/rules.d/60-pomera-usb-hub.rules"   # 0.8 から。ハブを寝かせない
-docs "$T" $P "$TV" "試し起動の仕掛け、hibernate の無線の仕掛け、USB のハブを寝かせない udev の規則" changelog.gz
+install -D -m 0644 tools/udev/60-pomera-hwaccel.rules "$T/usr/lib/udev/rules.d/60-pomera-hwaccel.rules"   # 0.14 から。RGA を video グループに開ける
+install -D -m 0644 tools/udev/60-pomera-torne.rules "$T/usr/lib/udev/rules.d/60-pomera-torne.rules"   # 0.14 から。torne（USB の地デジチューナー）を video グループに開ける
+docs "$T" $P "$TV" "テスト起動の仕組み、hibernate の無線の仕掛け、udev の規則（USB のハブを寝かせない・RGA と torne の権限）" changelog.gz
 install -m 0644 README.pkg.md "$T/usr/share/doc/$P/README.md"   # 利用者向け（README.md は作業の記録で、パッケージには入れない）
 install -d "$T/DEBIAN"
 cat > "$T/DEBIAN/control" <<EOF
@@ -117,7 +119,9 @@ Description: Pomera DM250 kernel trial-boot tools
  previous set boots again.
  Also unloads the Wi-Fi and Bluetooth modules around hibernation, and keeps
  USB hubs from autosuspending (the DM250's USB controller misses the remote
- wakeup of a suspended hub, so devices plugged in later were not detected).
+ wakeup of a suspended hub, so devices plugged in later were not detected),
+ and lets the video group use the 2D blitter (/dev/rga1) and the Sony
+ CECH-ZD1 J ("torne") TV tuner (/dev/tornevideo0).
  .
  Unofficial test release with no warranty; use at your own risk and copy
  the SD card first. It has nothing to do with King Jim or the distributor
@@ -168,7 +172,7 @@ cat > "$T/DEBIAN/prerm" <<'EOF'
 set -e
 if [ "$1" = remove ]; then
 	if [ -f /var/lib/pomera-kernel/trying ]; then
-		echo "pomera-kernel-tools: 試しの途中（/var/lib/pomera-kernel/trying）。終わってから外す" >&2
+		echo "pomera-kernel-tools: テスト起動の途中（/var/lib/pomera-kernel/trying）。終わってから外す" >&2
 		exit 1
 	fi
 	deb-systemd-helper disable pomera-kernel-trial.service pomera-kernel-confirm.timer >/dev/null || true
@@ -197,8 +201,8 @@ fi
 # 2. pomera-kernel-<版>
 # このカーネルが要る tools の下限は、版の系列で決める（週ごとの tools の版に連動させない。tools だけを上げた
 # 出し直しでも、公開済みのカーネルの .deb を公開の木から同じ物に組み直せるように。2026-12-12）。
-# 7.3 の版の名前を扱えるのは tools 0.10 から。6.18 は今までどおり、その週の tools の版。
-case $V in 7.3.*) KTMIN=0.10 ;; *) KTMIN=$TV ;; esac
+# 7.3 は 0.14 から（2026-12-28。RGA の権限の規則が要る。それまでは 0.10）。6.18 は今までどおり、その週の tools の版。
+case $V in 7.3.*) KTMIN=0.14 ;; *) KTMIN=$TV ;; esac
 I=work/image; P=pomera-kernel-$V
 install -d "$I/usr/lib/pomera-kernel/$V"
 # Debian 13 は /lib が /usr/lib への symlink（/usr の統合）。モジュールは /usr/lib/modules に置く
@@ -230,6 +234,10 @@ else
 fi
 chmod 0644 "$I/usr/lib/pomera-kernel/$V"/*
 docs "$I" "$P" "$PV" "本家 7.3 ＋ DM250 のパッチ（patches/series）。素材は試験 SD で合格した物" changelog.Debian.gz
+# torne_drv（カーネルのパッチではなく、torne/ のソースから組んだモジュール）の由来と著作権の表示
+if [ -f "$I/usr/lib/modules/$V/kernel/drivers/media/usb/torne/torne_drv.ko" ]; then
+	install -D -m 0644 "$TOP/../torne/NOTICE" "$I/usr/share/doc/$P/torne_drv/NOTICE"
+fi
 install -d "$I/DEBIAN"
 cat > "$I/DEBIAN/control" <<EOF
 Package: $P
@@ -244,10 +252,11 @@ Homepage: https://github.com/yasoteien
 Description: Linux $V for the King Jim Pomera DM250
  Linux 7.3 with the DM250 patches (PL330, RK3128 LVDS, TC3589x
  keypad, USB charger detection, RK818 charger and fuel gauge, hibernation
- fixes). Ships the modules, the kernel in Rockchip KRNL format and the
- matching device tree in RSCE format. Nothing is written to the SD card at
- install time: the kernel is tried once on the next boot and confirmed by
- pomera-kernel-tools.
+ fixes, hardware video decoding, 2D blitter) and a driver for the Sony
+ CECH-ZD1 J ("torne") USB TV tuner. Ships the modules, the kernel
+ in Rockchip KRNL format and the matching device tree in RSCE format. Nothing
+ is written to the SD card at install time: the kernel is tried once on the
+ next boot and confirmed by pomera-kernel-tools.
  .
  Unofficial test release with no warranty; use at your own risk and copy
  the SD card first. It has nothing to do with King Jim or the distributor

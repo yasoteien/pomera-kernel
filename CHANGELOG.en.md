@@ -4,6 +4,73 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.29] - 2026-12-29
+
+How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). After a reboot the new version is started once as a test, and is kept if it starts normally.
+
+**This release enables hardware blocks of the RK3128 that were not used so far: video decoding, 2D blitting and display overlays.** Programs that support them can play video and draw with less CPU and GPU load. Existing programs do not become faster by themselves.
+
+### Added
+
+| Block | New features | How programs use it |
+|---|---|---|
+| VPU | decoding of H.264, MPEG-2 and VP8 video and of JPEG pictures | V4L2 (`/dev/video*`) |
+| HEVC decoder | decoding of H.265 video | V4L2 (`/dev/video*`) |
+| RGA | copying, scaling, colour conversion and blending of pictures | its own ioctls (`/dev/rga1`, `include/uapi/linux/rk_rga1.h`) |
+| VOP | colour temperature and gamma, BT.709 video, correct blending of premultiplied overlays | standard DRM/KMS properties |
+
+- Users in the `video` group can use them without root. The drivers are loaded at boot.
+- With GStreamer, `v4l2slh264dec` and `v4l2slh265dec` from `gstreamer1.0-plugins-bad` decode video.
+
+Decoding 1280×720 video with GStreamer (hardware) and with FFmpeg (CPU only). CPU usage is the sum of the four cores, so the maximum is 400%. The same content was encoded as H.264 (3.7 Mbps) and as H.265 (7.3 Mbps) and decoded without showing it on the screen. The start-up time is not included. The speed depends on the content of the video.
+
+| Video | Hardware | CPU only |
+|---|---:|---:|
+| H.264 | 113 to 115 fps, CPU 28 to 33% | 44 to 45 fps, CPU 381 to 392% |
+| H.265 | 218 to 224 fps, CPU 59% | 16 fps, CPU 314 to 316% |
+
+For both videos, every frame was identical to the result of decoding on the CPU.
+
+**The "torne" (Sony CECH-ZD1 J), the terrestrial TV tuner of the PS3, can now receive Japanese TV.**
+
+- When the tuner is plugged in, its driver (`torne_drv`) is loaded and `/dev/tornevideo0` appears. Users in the `video` group can use it.
+- It is meant for watching 1seg. A program that supports it is needed. See "TV tuner torne" in the README for the use and the limits.
+- The Pomera does not supply 5 V on USB, so a USB hub with its own power supply is needed.
+- The way the data is fetched was tuned so that a USB audio interface on the same hub is disturbed less.
+- It is [torne_drv](https://github.com/mihalinn/torne_drv) v0.1.3 by mihalinn (GPL-2.0-only) with changes for the DM250. The changes are listed in `torne/README.md`, the copyright notices of the software it is built on in `torne/NOTICE`.
+
+### Fixed
+
+- The picture could be shown some tens of lines too low for a moment, for example when the CPU wrote a large area of memory at once. The display controller now reads the memory with a higher priority.
+- Linux kernel bugs in the drivers that are now enabled: out-of-bounds memory accesses in the kernel triggered by what a program asks for, wrong pictures in some H.265 videos, a failure to return from hibernation, and others.
+
+### Changed
+
+- The contiguous memory (CMA) for video and display is now 96 MB instead of 64 MB. It is used as normal memory while it is free.
+- `pomera-kernel-tools` is now `0.14`.
+  - New udev rules open `/dev/rga1` and `/dev/tornevideo0` to users in the `video` group.
+  - The Japanese messages of `pomera-kernel status` and others use a new word for the test boot.
+  - Comments in the scripts were tidied up (no change in what they do).
+- Patches 0044 to 0058 were added. For the changes to the device tree see `dts/mk_hwaccel.sh`.
+
+### Effects
+
+- The idle current of a development build of this version did not differ from the previous version (on battery at the login screen: 410.6 mA on average for the previous version, 411.5 mA for the development build, measured once each).
+- Copying memory with the CPU and jobs of the RGA are about 3% slower because of the higher priority of the display.
+
+### Not changed
+
+- The Linux version (`7.3.11`), the patches 0001 to 0043, the voltages and frequencies of the CPU and the GPU, and U-Boot (`dm250.8`) are the same as in the previous version.
+
+### Known issues
+
+- Web browsers do not use the video decoders. With Firefox, more than 80% of the frames of a 480p YouTube video were dropped.
+- The card slot of the torne is not supported. Full-segment broadcasts are scrambled and cannot be watched with this driver alone.
+- Once during development, a torne and a USB audio interface (UR22C) on the same hub stopped responding at the same time. The cause is being investigated.
+- The RGA only works on pictures in contiguous memory, and scales down to 1/2 at most in one step.
+- The USB audio interface Steinberg UR22C sometimes stops responding. This also happens with previous versions, and the cause is not known yet. Suspending and resuming the DM250 once brought it back.
+- We are still checking whether the voltage fix of 2026.12.25 has solved the rare freezes. When you update from 2026.12.23 or earlier, the DM250 may freeze during the update. If the screen does not change for more than 10 minutes and the keys do not respond, force the power off and on again. Then run `sudo dpkg --configure -a`, run `sudo apt upgrade` again, and reboot.
+
 ## [2026.12.25] - 2026-12-25
 
 How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). After a reboot the new version is started once as a test, and is kept if it starts normally.

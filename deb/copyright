@@ -14,10 +14,24 @@ License: GPL-2
  On Debian systems, the complete text of the GNU General Public License
  version 2 can be found in "/usr/share/common-licenses/GPL-2".
 
+Files: usr/lib/modules/*/kernel/drivers/media/usb/torne/torne_drv.ko
+Copyright: 2026 mihalinn and the contributors of torne_drv
+           2026 Till0196 (coax)
+           2005-2009 DiBcom, SA et al
+           2018-2021 nns779 and the contributors of px4_drv
+           2026 yasoteien (changes for the DM250)
+License: GPL-2
+Comment: torne_drv v0.1.3 (https://github.com/mihalinn/torne_drv) with changes.
+ Version 2 of the GNU General Public License only. The source, with the list of
+ the changes, is torne/ in https://github.com/yasoteien/pomera-kernel. What was
+ taken from whom is in torne_drv/NOTICE next to this file (in the package that
+ holds the module).
+
 Files: usr/sbin/pomera-kernel
        usr/libexec/pomera-kernel/*
        usr/lib/systemd/system/pomera-kernel-*
        usr/lib/systemd/system/systemd-hibernate.service.d/*
+       usr/lib/udev/rules.d/60-pomera-*
 Copyright: 2026 yasoteien
 License: GPL-2+
  This program is free software; you can redistribute it and/or modify it

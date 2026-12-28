@@ -3,7 +3,7 @@
 # Copyright (C) 2026 yasoteien
 # hibernate の前に Wi-Fi・Bluetooth（AP6212、SDIO の brcmfmac と UART の hci_uart）のモジュールを外し、戻った後に入れ直す。
 # 電源が落ちる hibernate の後、入れたままの brcmfmac は「-110」「failed backplane access over SDIO」で戻らない
-# （docs/KERNEL_RECON.md の未確認の一覧 14。外すのは手順の一部、2026-11-04 ユーザーが決めた）。
+# （外すのは手順の一部。2026-11-04 に決定）。
 #
 # pomera-kernel-tools の物。作者のイメージの /usr/local/sbin/pomera-hibernate-wireless と同じ手順を、こちらで書き直した。
 # 作者の wifi_power・bluetooth_power と同じ錠（/run/pomera-radio-power.lock）と、同じ状態の置き場
