@@ -4,6 +4,23 @@
 
 **試験版です。無保証で、使うのは自己責任です。** キングジム、および ichinomoto 氏が ekesete.net（https://www.ekesete.net/log/?p=9565）で公開されている DM250 用 Debian 13 イメージ（以下「イメージ」）とは関係のない、非公式の物です。入れる前に SD カードの写しを取ってください（README の「免責」）。
 
+## [2026.12.30] - 2026-12-30
+
+更新方法: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。更新後に再起動すると有効になります。
+
+### 修正
+
+- `pomera-kernel-tools` 0.15: Wi-Fi の使用中に Bluetooth の音声が途切れる問題を軽減しました。Wi-Fi の設定ファイル（`/lib/firmware/brcm/brcmfmac43430-sdio.txt`）に、Wi-Fi と Bluetooth の電波の共有方法を調整する設定を 3 行追加します。[pomera-dm250-image の Issue 1](https://github.com/yasoteien/pomera-dm250-image/issues/1) で提案された設定で、Raspberry Pi に搭載されている同系統のチップでも使われています。
+  - すでに `btc_` で始まる行がある場合は、ファイルを変更しません。元に戻すには `sudo /usr/libexec/pomera-kernel/wifi-bt-share remove` を実行して再起動してください。
+- Bluetooth の音声コーデックを SBC に限定しました。LDAC などを使う場合は、空のファイル `/etc/wireplumber/wireplumber.conf.d/60-pomera-bluetooth.conf` を作成して再起動してください。
+
+### 注意
+
+- 効果があるのは、Bluetooth 機器をポメラのすぐ近くで使う場合です。離れた場所では、引き続き途切れることがあります。
+- Bluetooth で音声を再生している間は、Wi-Fi の通信速度が低下することがあります。
+- PC を Bluetooth の受信側にして測定しました。市販のイヤホンやスピーカーでの動作と、マウスやキーボードを同時に使った場合の動作は確認していません。
+- カーネル（`pomera-kernel-7.3.11-wk20261228`）と U-Boot（`dm250.8`）は、前のバージョンから変更ありません。
+
 ## [2026.12.29] - 2026-12-29
 
 更新方法: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。更新後に再起動すると、新しいバージョンで自動的に 1 回だけテスト起動し、正常に起動すれば、以後もそのバージョンで起動します。

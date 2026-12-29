@@ -48,6 +48,18 @@ hibernate の前に Wi-Fi・Bluetooth のモジュールを外し、戻った後
 
 PS3 用の地デジチューナー torne（CECH-ZD1 J）を USB につないだ時に作成される `/dev/tornevideo0` を、`video` グループのユーザーが使えるようにする udev ルール（`/usr/lib/udev/rules.d/60-pomera-torne.rules`）を入れます。ドライバー（`torne_drv`）はカーネルのパッケージに含まれており、torne をつなぐと自動で読み込まれます。
 
+## Bluetooth の音切れ対策（0.15 から）
+
+ポメラの Wi-Fi と Bluetooth は 1 つのチップで電波を共有するため、Wi-Fi の通信中に Bluetooth の音声が途切れることがあります。音切れを軽減するため、Wi-Fi の設定ファイル `/lib/firmware/brcm/brcmfmac43430-sdio.txt` に設定を 3 行追加します（`btc_` で始まる行がすでにある場合は変更しません）。変更は再起動後に有効になります。
+
+| コマンド | 内容 |
+|---|---|
+| `/usr/libexec/pomera-kernel/wifi-bt-share status` | 現在の状態を表示する |
+| `sudo /usr/libexec/pomera-kernel/wifi-bt-share remove` | 追加した行を削除して元に戻す |
+| `sudo /usr/libexec/pomera-kernel/wifi-bt-share add` | 削除した行を再び追加する |
+
+Bluetooth の音声コーデックは SBC に限定しています（`/usr/share/wireplumber/wireplumber.conf.d/60-pomera-bluetooth.conf`）。LDAC などを使う場合は、空のファイル `/etc/wireplumber/wireplumber.conf.d/60-pomera-bluetooth.conf` を作成して再起動してください。
+
 ## 対象
 
 DM250 の日本版だけです。ほかの機種では、パッケージを入れる時に断ります。

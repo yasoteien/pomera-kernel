@@ -96,7 +96,10 @@ install -D -m 0644 tools/systemd/systemd-hibernate.service.d/60-pomera-wireless.
 install -D -m 0644 tools/udev/60-pomera-usb-hub.rules "$T/usr/lib/udev/rules.d/60-pomera-usb-hub.rules"   # 0.8 から。ハブを寝かせない
 install -D -m 0644 tools/udev/60-pomera-hwaccel.rules "$T/usr/lib/udev/rules.d/60-pomera-hwaccel.rules"   # 0.14 から。RGA を video グループに開ける
 install -D -m 0644 tools/udev/60-pomera-torne.rules "$T/usr/lib/udev/rules.d/60-pomera-torne.rules"   # 0.14 から。torne（USB の地デジチューナー）を video グループに開ける
-docs "$T" $P "$TV" "テスト起動の仕組み、hibernate の無線の仕掛け、udev の規則（USB のハブを寝かせない・RGA と torne の権限）" changelog.gz
+install -D -m 0755 tools/libexec/wifi-bt-share "$T/usr/libexec/pomera-kernel/wifi-bt-share"   # 0.15 から。Wi-Fi の設定ファイルに btc_* の 3 行を足す・外す
+install -D -m 0644 tools/wireplumber/60-pomera-bluetooth.conf \
+	"$T/usr/share/wireplumber/wireplumber.conf.d/60-pomera-bluetooth.conf"   # 0.15 から。Bluetooth の音は SBC だけ
+docs "$T" $P "$TV" "テスト起動の仕組み、hibernate の無線の仕掛け、udev の規則（USB のハブを寝かせない・RGA と torne の権限）、Bluetooth の音切れの対策" changelog.gz
 install -m 0644 README.pkg.md "$T/usr/share/doc/$P/README.md"   # 利用者向け（README.md は作業の記録で、パッケージには入れない）
 install -d "$T/DEBIAN"
 cat > "$T/DEBIAN/control" <<EOF
@@ -164,6 +167,11 @@ if [ "$1" = configure ]; then
 			fi
 		fi
 	fi
+	# 0.15: Bluetooth の音切れの対策（docs/BT_AUDIO.md）。新しく入れる時と、0.15 より前から上がる時の 1 回だけ。
+	# 後で利用者が外したら、次の更新で足し直さない
+	if [ -z "$2" ] || dpkg --compare-versions "$2" lt 0.15; then
+		/usr/libexec/pomera-kernel/wifi-bt-share add || true
+	fi
 fi
 exit 0
 EOF
@@ -176,6 +184,7 @@ if [ "$1" = remove ]; then
 		exit 1
 	fi
 	deb-systemd-helper disable pomera-kernel-trial.service pomera-kernel-confirm.timer >/dev/null || true
+	/usr/libexec/pomera-kernel/wifi-bt-share remove || true
 fi
 exit 0
 EOF

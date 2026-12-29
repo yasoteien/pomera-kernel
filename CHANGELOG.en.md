@@ -4,6 +4,23 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2026.12.30] - 2026-12-30
+
+How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The change takes effect after a reboot.
+
+### Fixed
+
+- `pomera-kernel-tools` 0.15: fewer dropouts in Bluetooth audio while Wi-Fi is in use. The package adds three lines to the Wi-Fi settings file (`/lib/firmware/brcm/brcmfmac43430-sdio.txt`) that change how Wi-Fi and Bluetooth share the radio. They were suggested in [issue 1 of pomera-dm250-image](https://github.com/yasoteien/pomera-dm250-image/issues/1) and are also used for the same family of chips on the Raspberry Pi.
+  - The file is left alone if it already has a line starting with `btc_`. To undo the change, run `sudo /usr/libexec/pomera-kernel/wifi-bt-share remove` and reboot.
+- Bluetooth audio now uses the SBC codec only. To use LDAC and others, create an empty file `/etc/wireplumber/wireplumber.conf.d/60-pomera-bluetooth.conf` and reboot.
+
+### Notes
+
+- This helps when the device is close to the DM250. Farther away, dropouts remain.
+- Wi-Fi can be slower while Bluetooth audio is playing.
+- Measured with a PC acting as the Bluetooth receiver. Not tested with retail earbuds or speakers, or together with a mouse or keyboard.
+- The kernel (`pomera-kernel-7.3.11-wk20261228`) and U-Boot (`dm250.8`) are unchanged.
+
 ## [2026.12.29] - 2026-12-29
 
 How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). After a reboot the new version is started once as a test, and is kept if it starts normally.

@@ -1,0 +1,48 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 yasoteien
+# DM250 の Wi-Fi（BCM43430）の設定ファイルに、Bluetooth と電波を分け合うための 3 行を足す・外す。
+#   wifi-bt-share add      足す（btc_ の行がもうある時は、利用者の設定とみて何もしない）
+#   wifi-bt-share remove   このコマンドが足した分だけを外す
+#   wifi-bt-share status   今の状態
+# 反映されるのは次の起動から。値は Raspberry Pi の同じ部品向けの設定と同じ（linux-firmware の
+# brcmfmac43430-sdio.raspberrypi,3-model-b.txt）。
+set -eu
+F=${POMERA_NVRAM:-/lib/firmware/brcm/brcmfmac43430-sdio.txt}
+B='# pomera-kernel-tools: share the radio with Bluetooth audio (begin)'
+E='# pomera-kernel-tools: share the radio with Bluetooth audio (end)'
+put() {	# 標準入力の中身で置き換える（途中で電源が切れても、前か後のどちらかが残る）
+	t=$(mktemp "$F.XXXXXX")
+	if cat > "$t" && [ -s "$t" ] && chmod 0644 "$t" && sync "$t" && mv -f "$t" "$F"; then
+		sync "$(dirname "$F")"
+	else
+		rm -f "$t"; echo "wifi-bt-share: $F を書けなかった（元のまま）" >&2; exit 1
+	fi
+}
+case ${1:-} in
+add)
+	[ -f "$F" ] && [ ! -L "$F" ] || exit 0
+	if grep -q '^[[:space:]]*btc_' "$F"; then exit 0; fi
+	{ cat "$F"; printf '\n%s\nbtc_mode=1\nbtc_params8=0x4e20\nbtc_params1=0x7530\n%s\n' "$B" "$E"; } | put
+	echo "pomera-kernel-tools: Bluetooth の音切れの対策を $F に足した（次の起動から有効）" >&2
+	;;
+remove)
+	[ -f "$F" ] && [ ! -L "$F" ] && grep -qxF "$B" "$F" && grep -qxF "$E" "$F" || exit 0
+	# 足した時の空行 1 つも一緒に外して、元のファイルと同じ中身に戻す
+	awk -v b="$B" -v e="$E" '
+		$0 == b { skip = 1; held = 0; next }
+		$0 == e && skip { skip = 0; next }
+		skip { next }
+		held { print line }
+		{ line = $0; held = 1 }
+		END { if (held) print line }' "$F" | put
+	echo "pomera-kernel-tools: Bluetooth の音切れの対策を外した（次の起動から有効）" >&2
+	;;
+status)
+	if [ ! -f "$F" ]; then echo "設定ファイルが無い: $F"
+	elif grep -qxF "$B" "$F"; then echo "有効（pomera-kernel-tools が足した設定）"
+	elif grep -q '^[[:space:]]*btc_' "$F"; then echo "利用者の設定（btc_ の行がある）"
+	else echo "無効"; fi
+	;;
+*) echo "使い方: wifi-bt-share add | remove | status" >&2; exit 2 ;;
+esac
