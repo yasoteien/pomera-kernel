@@ -14,7 +14,7 @@
 # POMERA_KERNEL_APT_URL で置き場の URL を替えられる（既定 https://yasoteien.github.io/pomera-kernel-apt/）。
 # 公開鍵は、この台本の隣の pomera-kernel.asc があればそれを、無ければ置き場から取る。
 set -eu
-FPRS="E9B307FAF435923A22E2A7109110B3116ECA5467 E8511EBFA0BCC9874407189FA48CDB2CB35DCF76" # 公開鍵のファイルに入っていてよい鍵（主鍵の指紋、空白区切り）
+FPRS="E8511EBFA0BCC9874407189FA48CDB2CB35DCF76" # 公開鍵のファイルに入っていてよい鍵（主鍵の指紋、空白区切り）
 # 受け入れる機種（kernel/deb/machine.sh と同じ。DM250 の日本版だけ）
 OK_MODEL="King Jim Pomera DM250"
 OK_COMPAT="kingjim,pomera-dm250 rockchip,rk3128"

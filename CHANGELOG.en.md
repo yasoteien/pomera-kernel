@@ -10,9 +10,11 @@ How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-
 
 ### Changed
 
-- The apt repository is now signed with a new key (RSA 4096) in addition to the one used so far (Ed25519). NIST no longer allows new signatures with Ed25519 after 2027.
-  - The new key comes in the package `pomera-archive-keyring`, which the update above installs.
-  - **Please update at least once during 2027.** From 2028 the repository is planned to be signed with the new key only; without an update before then, the public key has to be registered again (see "If the update stops with a signature error" in the README).
+- The signing key of the apt repository changed from Ed25519 to RSA 4096. NIST no longer allows new signatures with Ed25519 after 2027.
+  - The new public key comes in the package `pomera-archive-keyring` 2027.01.01.1, which the update above installs. After that, only signatures made with the RSA 4096 key are accepted.
+  - `pomera-archive-keyring` 2027.01.01, published earlier on the same day, held both the old and the new key. If you already have it, update once more and only the RSA 4096 key remains.
+  - For now the repository is also signed with the old Ed25519 key, so that systems not updated yet can still update. **Signing with the Ed25519 key is planned to end on December 31, 2027.**
+  - **Please update at least once during 2027.** From January 1, 2028 the repository is planned to be signed with the new key only; without an update before then, the public key has to be registered again (see "If the update stops with a signature error" in the README).
   - To install only the key: `sudo apt update && sudo apt install pomera-archive-keyring`.
 - `pomera-kernel-tools` 0.16: installs `pomera-archive-keyring`. Otherwise the same as 0.15.
 

@@ -28,9 +28,8 @@ A Linux kernel for running Debian on the King Jim Pomera DM250 (Japanese model).
 
 Without FDTP, the following commands install it (on the Debian SD card).
 
-1. Fetch the public key file and check that it holds two keys with these fingerprints:
+1. Fetch the public key file and check that the key has this fingerprint:
 
-   - `E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467` (Ed25519, planned to be used until the end of 2027)
    - `E851 1EBF A0BC C987 4407 189F A48C DB2C B35D CF76` (RSA 4096)
 
    ```sh
@@ -86,15 +85,17 @@ The workarounds for the image's kernel, such as the Wi-Fi PIO, the watchdog and 
 
 ### Signing keys of the apt repositories
 
-Since January 2027 the apt repositories (kernel and FDTP) are signed with two keys, Ed25519 and RSA 4096, because NIST no longer allows new signatures with Ed25519 after 2027 ([NIST transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines)).
+On January 1, 2027 the signing key of the apt repositories (kernel and FDTP) changed from Ed25519 to RSA 4096, because NIST no longer allows new signatures with Ed25519 after 2027 ([NIST transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines)). For now the repositories are also signed with the old Ed25519 key, so that systems not updated yet can still update.
+
+**Signing with the Ed25519 key is planned to end on December 31, 2027.** From January 1, 2028 only the RSA 4096 key signs. If Debian's apt stops accepting Ed25519 earlier, the end may come sooner; it will be announced in the CHANGELOG.
 
 ![Planned signing keys: both keys in 2027, the new key only from 2028](apt/keys-en.png)
 
-**Please update at least once during 2027.** The usual update (`sudo apt update && sudo apt upgrade`) also installs the package `pomera-archive-keyring` with the new key. RSA 4096 bridges the time until Debian's apt can verify post-quantum signatures.
+**Please update at least once during 2027.** The usual update (`sudo apt update && sudo apt upgrade`) also installs the package `pomera-archive-keyring` with the new public key. After that, only signatures made with the RSA 4096 key are accepted. RSA 4096 bridges the time until Debian's apt can verify post-quantum signatures.
 
 ### If the update stops with a signature error
 
-From 2028 the repository is planned to be signed with the new key (RSA 4096) only. If you did not update at all during 2027, `apt update` fails with a signature error. Fetch the public key file:
+From January 1, 2028 the repository is planned to be signed with the new key (RSA 4096) only. If you did not update at all during 2027, `apt update` fails with a signature error. Fetch the public key file:
 
 ```sh
 wget -O pomera-kernel.asc https://yasoteien.github.io/pomera-kernel-apt/pomera-kernel.asc
