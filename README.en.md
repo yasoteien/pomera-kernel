@@ -28,7 +28,10 @@ A Linux kernel for running Debian on the King Jim Pomera DM250 (Japanese model).
 
 Without FDTP, the following commands install it (on the Debian SD card).
 
-1. Fetch the public key and check that its fingerprint is `E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467`.
+1. Fetch the public key file and check that it holds two keys with these fingerprints:
+
+   - `E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467` (Ed25519, planned to be used until the end of 2027)
+   - `E851 1EBF A0BC C987 4407 189F A48C DB2C B35D CF76` (RSA 4096)
 
    ```sh
    wget -O pomera-kernel.asc https://yasoteien.github.io/pomera-kernel-apt/pomera-kernel.asc
@@ -80,6 +83,30 @@ After the reboot:
 U-Boot cannot be tried in the trial boot, so a new U-Boot first runs at the boot after confirmation. If the Pomera then no longer starts, take out the SD card and it starts its own software; repair the card on a PC with `pomera-kernel/RESTORE.txt` (write the original U-Boot back) or from the copy you made.
 
 The workarounds for the image's kernel, such as the Wi-Fi PIO, the watchdog and nftables, were put in by FDTP. Without FDTP there is nothing to remove.
+
+### Signing keys of the apt repositories
+
+Since January 2027 the apt repositories (kernel and FDTP) are signed with two keys, Ed25519 and RSA 4096, because NIST no longer allows new signatures with Ed25519 after 2027 ([NIST transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines)).
+
+![Planned signing keys: both keys in 2027, the new key only from 2028](apt/keys-en.png)
+
+**Please update at least once during 2027.** The usual update (`sudo apt update && sudo apt upgrade`) also installs the package `pomera-archive-keyring` with the new key. RSA 4096 bridges the time until Debian's apt can verify post-quantum signatures.
+
+### If the update stops with a signature error
+
+From 2028 the repository is planned to be signed with the new key (RSA 4096) only. If you did not update at all during 2027, `apt update` fails with a signature error. Fetch the public key file:
+
+```sh
+wget -O pomera-kernel.asc https://yasoteien.github.io/pomera-kernel-apt/pomera-kernel.asc
+gpg --show-keys pomera-kernel.asc
+```
+
+Check that it holds the key `E851 1EBF A0BC C987 4407 189F A48C DB2C B35D CF76`, then register it and update:
+
+```sh
+sudo install -m 0644 pomera-kernel.asc /usr/share/keyrings/pomera-kernel.asc
+sudo apt update && sudo apt upgrade
+```
 
 ## Upgrade
 

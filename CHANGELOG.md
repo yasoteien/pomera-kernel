@@ -4,6 +4,23 @@
 
 **試験版です。無保証で、使うのは自己責任です。** キングジム、および ichinomoto 氏が ekesete.net（https://www.ekesete.net/log/?p=9565）で公開されている DM250 用 Debian 13 イメージ（以下「イメージ」）とは関係のない、非公式の物です。入れる前に SD カードの写しを取ってください（README の「免責」）。
 
+## [2027.01.01] - 2027-01-01
+
+更新方法: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。再起動は不要です。
+
+### 変更
+
+- apt リポジトリの署名に、新しい鍵（RSA 4096）を追加しました。これまでの鍵（Ed25519）と両方で署名します。米国の標準化機関 NIST が、Ed25519 による新しい署名を 2028 年以降は認めない方針を示したためです。
+  - 新しい鍵は、パッケージ `pomera-archive-keyring` で配布します。上記の更新で自動的にインストールされます。
+  - **2027 年のうちに、一度は更新してください。** 2028 年からは、新しい鍵だけで署名する予定です。それまでに更新しなかった場合は、公開鍵の再登録が必要になります（手順は README の「更新で署名エラーが出る場合」を参照してください）。
+  - 鍵だけを先にインストールする場合は、`sudo apt update && sudo apt install pomera-archive-keyring` を実行してください。
+- `pomera-kernel-tools` 0.16: 依存パッケージに `pomera-archive-keyring` を追加しました。機能は 0.15 と同じです。
+
+### 注意
+
+- RSA 4096 は、量子コンピューターへの耐性を持つ方式ではありません。Debian の apt が耐量子暗号の署名に対応するまでの暫定的な鍵です。
+- カーネル（`pomera-kernel-7.3.11-wk20261228`）と U-Boot（`dm250.8`）は、前のバージョンから変更ありません。
+
 ## [2026.12.30] - 2026-12-30
 
 更新方法: `sudo apt update && sudo apt upgrade`（`apt-get` なら `dist-upgrade` か `full-upgrade`）。更新後に再起動すると有効になります。

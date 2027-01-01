@@ -28,14 +28,17 @@
 
 FDTP を使わない時は、次のコマンドで入れられます（Debian の SD カードの上で）。
 
-1. 公開鍵を取り、指紋が `E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467` である事を確かめます。
+1. 公開鍵を取得し、表示された 2 つの鍵のフィンガープリント（指紋）が次のとおりであることを確認します。
+
+   - `E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467`（Ed25519、2027 年末まで使用する予定）
+   - `E851 1EBF A0BC C987 4407 189F A48C DB2C B35D CF76`（RSA 4096）
 
    ```sh
    wget -O pomera-kernel.asc https://yasoteien.github.io/pomera-kernel-apt/pomera-kernel.asc
    gpg --show-keys pomera-kernel.asc
    ```
 
-2. 鍵と apt の置き場を置きます。
+2. 鍵と apt リポジトリの設定ファイルを配置します。
 
    ```sh
    sudo install -m 0644 pomera-kernel.asc /usr/share/keyrings/pomera-kernel.asc
@@ -80,6 +83,30 @@ FDTP を使っている人は、FDTP の `./configure`（`.deb` 版なら `sudo 
 U-Boot はテスト起動では試せないため、新しい U-Boot は確定の後の次の起動で初めて動きます。そこで起動しなくなった時は、SD カードを抜けば本体の純正のソフトで起動します。SD カードは、PC で `pomera-kernel/RESTORE.txt` の手順（元の U-Boot を書き戻す）か、取っておいた写しで戻してください。
 
 イメージのカーネル向けの回避策（Wi-Fi の PIO・watchdog・nftables など）は、FDTP が入れた物です。FDTP を使っていない人は、何も外す必要はありません。
+
+### apt リポジトリの署名の鍵
+
+2027 年 1 月から、apt リポジトリ（カーネルと FDTP）を Ed25519 と RSA 4096 の 2 つの鍵で署名しています。米国の標準化機関 NIST が、2028 年以降は Ed25519 による新しい署名を認めない方針を示したためです（[NIST の移行予定](https://csrc.nist.gov/projects/crypto-transitions/timelines)）。
+
+![署名に使う鍵の予定。2027 年は 2 つの鍵で署名し、2028 年からは新しい鍵だけで署名する](apt/keys-ja.png)
+
+**2027 年のうちに、一度は更新してください。** 通常の更新（`sudo apt update && sudo apt upgrade`）で、新しい鍵が入ったパッケージ `pomera-archive-keyring` も自動的にインストールされます。RSA 4096 は、Debian の apt が耐量子暗号の署名に対応するまでの暫定的な鍵です。
+
+### 更新で署名エラーが出る場合
+
+2028 年からは、新しい鍵（RSA 4096）だけで署名する予定です。2027 年のうちに一度も更新しなかった場合は、`apt update` が署名エラーで失敗します。次のコマンドで公開鍵を取得してください。
+
+```sh
+wget -O pomera-kernel.asc https://yasoteien.github.io/pomera-kernel-apt/pomera-kernel.asc
+gpg --show-keys pomera-kernel.asc
+```
+
+`E851 1EBF A0BC C987 4407 189F A48C DB2C B35D CF76` の鍵が含まれていることを確認してから、登録して更新します。
+
+```sh
+sudo install -m 0644 pomera-kernel.asc /usr/share/keyrings/pomera-kernel.asc
+sudo apt update && sudo apt upgrade
+```
 
 ## 上げ方
 

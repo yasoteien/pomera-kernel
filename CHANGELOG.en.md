@@ -4,6 +4,23 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 **Test release: no warranty, use at your own risk.** Unofficial, with nothing to do with King Jim or with the DM250 Debian 13 image published by ichinomoto at ekesete.net (https://www.ekesete.net/log/?p=9565) ("the image" below). Make a copy of the SD card before installing (see Disclaimer in the README).
 
+## [2027.01.01] - 2027-01-01
+
+How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). No reboot is needed.
+
+### Changed
+
+- The apt repository is now signed with a new key (RSA 4096) in addition to the one used so far (Ed25519). NIST no longer allows new signatures with Ed25519 after 2027.
+  - The new key comes in the package `pomera-archive-keyring`, which the update above installs.
+  - **Please update at least once during 2027.** From 2028 the repository is planned to be signed with the new key only; without an update before then, the public key has to be registered again (see "If the update stops with a signature error" in the README).
+  - To install only the key: `sudo apt update && sudo apt install pomera-archive-keyring`.
+- `pomera-kernel-tools` 0.16: installs `pomera-archive-keyring`. Otherwise the same as 0.15.
+
+### Notes
+
+- RSA 4096 is not quantum-resistant. It bridges the time until Debian's apt can verify post-quantum signatures.
+- The kernel (`pomera-kernel-7.3.11-wk20261228`) and U-Boot (`dm250.8`) are unchanged.
+
 ## [2026.12.30] - 2026-12-30
 
 How to update: `sudo apt update && sudo apt upgrade` (with `apt-get`, use `dist-upgrade` or `full-upgrade`). The change takes effect after a reboot.

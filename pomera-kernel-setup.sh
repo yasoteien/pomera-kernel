@@ -14,13 +14,15 @@
 # POMERA_KERNEL_APT_URL で置き場の URL を替えられる（既定 https://yasoteien.github.io/pomera-kernel-apt/）。
 # 公開鍵は、この台本の隣の pomera-kernel.asc があればそれを、無ければ置き場から取る。
 set -eu
-FPR=E9B307FAF435923A22E2A7109110B3116ECA5467
+FPRS="E9B307FAF435923A22E2A7109110B3116ECA5467 E8511EBFA0BCC9874407189FA48CDB2CB35DCF76" # 公開鍵のファイルに入っていてよい鍵（主鍵の指紋、空白区切り）
 # 受け入れる機種（kernel/deb/machine.sh と同じ。DM250 の日本版だけ）
 OK_MODEL="King Jim Pomera DM250"
 OK_COMPAT="kingjim,pomera-dm250 rockchip,rk3128"
 URL=${POMERA_KERNEL_APT_URL:-https://yasoteien.github.io/pomera-kernel-apt/}
 case $URL in */) ;; *) URL=$URL/ ;; esac
 KEY=/usr/share/keyrings/pomera-kernel.asc
+# 鍵のパッケージ pomera-archive-keyring が入っていれば、鍵のファイルはそれに任せる（ここより新しい鍵を持つ事がある）
+key_is_packaged() { [ -e /var/lib/dpkg/info/pomera-archive-keyring.list ] && [ -s "$KEY" ]; }
 SOURCE=/etc/apt/sources.list.d/pomera-kernel.sources
 mode=install; yes=0
 for a in "$@"; do case $a in --yes|-y) yes=1 ;; *) mode=$a ;; esac; done
@@ -28,13 +30,14 @@ say() { printf '%s\n' "$1"; [ -z "${2:-}" ] || printf '%s\n' "$2"; }
 die() { say "$1" "$2" >&2; exit 1; }
 
 case $mode in
-status) [ -e "$KEY" ] || [ -e "$SOURCE" ]; exit $? ;;
+status) { [ -e "$KEY" ] && ! key_is_packaged; } || [ -e "$SOURCE" ]; exit $? ;;
 install|source|remove) ;;
 *) sed -n '7,12p' "$0" >&2; exit 2 ;;
 esac
 [ "$(id -u)" = 0 ] || die "root で流してください（sudo sh $0 ${mode}）。" "Run it as root (sudo sh $0 $mode)."
 if [ "$mode" = remove ]; then
-	rm -f "$KEY" "$SOURCE"
+	rm -f "$SOURCE"
+	key_is_packaged || rm -f "$KEY"
 	say "公開鍵と apt の置き場を消しました（入れたカーネルはそのままです。戻すなら sudo pomera-kernel rollback）。" \
 		"Removed the public key and the apt source (the installed kernel stays; to go back: sudo pomera-kernel rollback)."
 	exit 0
@@ -63,6 +66,9 @@ compat=$( { tr '\000' ' ' < /proc/device-tree/compatible; } 2>/dev/null | sed 's
 		"This machine is not supported (only the Japanese King Jim Pomera DM250; model: ${model:-?})."
 [ "$(findmnt -n -o SOURCE / 2>/dev/null)" = /dev/mmcblk1p2 ] ||
 	die "SD カードの Debian から起動していません（/ が /dev/mmcblk1p2 でない）。" "Not booted from the Debian on the SD card (/ is not /dev/mmcblk1p2)."
+if key_is_packaged; then
+	say "公開鍵は pomera-archive-keyring の物を使います。" "Using the public key from pomera-archive-keyring."
+else
 command -v gpg >/dev/null 2>&1 || die "公開鍵の指紋を確かめるには gpg が要ります（sudo apt install gpg）。" \
 	"Checking the key fingerprint needs gpg (sudo apt install gpg)."
 
@@ -79,12 +85,14 @@ fi
 mkdir -m 700 "$tmp/gpg"
 got=$(gpg --batch --no-options --homedir "$tmp/gpg" --with-colons --show-keys "$tmp/key.asc" 2>/dev/null |
 	awk -F: '$1 == "pub" { p = 1; next } $1 == "fpr" && p { print $10; p = 0 }')
-[ "$got" = "$FPR" ] || die "公開鍵の指紋が違います（${got:-読めない}）。何も設定しません。" "The key fingerprint does not match (${got:-unreadable}); nothing was set up."
-say "公開鍵の指紋を確かめました: E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467" \
-	"Key fingerprint checked: E9B3 07FA F435 923A 22E2 A710 9110 B311 6ECA 5467"
+ok=
+for k in $got; do case " $FPRS " in *" $k "*) ok=1 ;; *) ok=; break ;; esac; done
+[ "$ok" = 1 ] || die "公開鍵の指紋が違います（${got:-読めない}）。何も設定しません。" "The key fingerprint does not match (${got:-unreadable}); nothing was set up."
+say "公開鍵の指紋を確かめました: $(echo $got)" "Key fingerprint checked: $(echo $got)"
+fi
 
 install -d "$(dirname "$KEY")" "$(dirname "$SOURCE")"
-install -m 0644 "$tmp/key.asc" "$KEY"
+key_is_packaged || install -m 0644 "$tmp/key.asc" "$KEY"
 cat > "$SOURCE" <<EOF
 Types: deb
 URIs: $URL

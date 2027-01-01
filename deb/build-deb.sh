@@ -108,7 +108,7 @@ Version: $TV
 Architecture: all
 Maintainer: $MAINT
 Installed-Size: $(size "$T")
-Depends: kexec-tools, python3, systemd, kmod
+Depends: kexec-tools, python3, systemd, kmod, pomera-archive-keyring
 Section: kernel
 Priority: optional
 Homepage: https://github.com/yasoteien
