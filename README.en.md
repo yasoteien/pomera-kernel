@@ -89,7 +89,7 @@ On January 1, 2027 the signing key of the apt repositories (kernel and FDTP) cha
 
 **Signing with the Ed25519 key is planned to end on December 31, 2027.** From January 1, 2028 only the RSA 4096 key signs. If Debian's apt stops accepting Ed25519 earlier, the end may come sooner; it will be announced in the CHANGELOG.
 
-![Planned signing keys: both keys in 2027, the new key only from 2028](apt/keys-en.png)
+![Planned change of the signing key: transition in 2027, RSA 4096 only from 2028](apt/keys-en.png)
 
 **Please update at least once during 2027.** The usual update (`sudo apt update && sudo apt upgrade`) also installs the package `pomera-archive-keyring` with the new public key. After that, only signatures made with the RSA 4096 key are accepted. RSA 4096 bridges the time until Debian's apt can verify post-quantum signatures.
 
