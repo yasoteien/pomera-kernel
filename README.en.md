@@ -93,6 +93,8 @@ On January 1, 2027 the signing key of the apt repositories (kernel and FDTP) cha
 
 **Please update at least once during 2027.** The usual update (`sudo apt update && sudo apt upgrade`) also installs the package `pomera-archive-keyring` with the new public key. After that, only signatures made with the RSA 4096 key are accepted. RSA 4096 bridges the time until Debian's apt can verify post-quantum signatures.
 
+**Do not remove keys by hand.** The public key of these repositories changes to RSA 4096 with the usual update alone. Debian's own key package (`debian-archive-keyring`) also holds Ed25519 keys; leave them in place. If you remove them, apt may no longer be able to verify Debian's signatures, and `apt update` may fail. Debian's keys change through Debian's own updates.
+
 ### If the update stops with a signature error
 
 From January 1, 2028 the repository is planned to be signed with the new key (RSA 4096) only. If you did not update at all during 2027, `apt update` fails with a signature error. Fetch the public key file:
